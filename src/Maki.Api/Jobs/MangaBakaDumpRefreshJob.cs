@@ -46,6 +46,7 @@ public class MangaBakaDumpRefreshJob(
                 var scheduler = await schedulerFactory.GetScheduler(context.CancellationToken);
                 await scheduler.TriggerJob(DiscoverCacheWarmJob.Key, context.CancellationToken);
                 await scheduler.TriggerJob(FollowedCreatorReleaseJob.Key, context.CancellationToken);
+                await scheduler.TriggerJob(RelatedWorkWatchJob.Key, context.CancellationToken);
             }
         }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)

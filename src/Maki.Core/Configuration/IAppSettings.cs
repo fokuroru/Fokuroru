@@ -736,6 +736,12 @@ public static class SettingKeys
     /// </summary>
     public const string DiscoverFollowingWatermark = "discover.following.watermark";
 
+    /// <summary>
+    /// Instance: JSON map from a library series' MangaBaka id to every direct relation id already
+    /// seen for it (<c>RelatedWorkWatchService</c>). Unset means the check has never run.
+    /// </summary>
+    public const string DiscoverRelatedSeen = "discover.related.seen";
+
     // Scrobbling (Kavita reading progress → AniList / MyAnimeList / MangaBaka)
     public const string ScrobbleAniListClientId = "scrobble.anilistclientid";
     public const string ScrobbleAniListClientSecret = "scrobble.anilistclientsecret";

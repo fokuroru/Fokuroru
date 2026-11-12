@@ -10485,6 +10485,10 @@ msgstr "Neues Profil"
 msgid "New rail"
 msgstr "Neue Rail"
 
+#: src/api/inbox.ts
+msgid "New sequels and spin-offs"
+msgstr ""
+
 #: src/pages/RequestsPage.tsx
 #, fuzzy
 msgid "New series"
@@ -18832,6 +18836,10 @@ msgstr "Beim Importieren einer vorhandenen Serie von der Festplatte: Benenne den
 #, fuzzy
 msgid "When most pages are very tall."
 msgstr "Wenn die meisten Seiten sehr hoch sind."
+
+#: src/api/inbox.ts
+msgid "When the catalogue lists a new work related to a series you read."
+msgstr ""
 
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "When the instance switch is on, the daily scan may replace files of series on this profile with better copies."

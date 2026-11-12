@@ -10485,6 +10485,10 @@ msgstr "새 프로필"
 msgid "New rail"
 msgstr "새 섹션"
 
+#: src/api/inbox.ts
+msgid "New sequels and spin-offs"
+msgstr ""
+
 #: src/pages/RequestsPage.tsx
 #, fuzzy
 msgid "New series"
@@ -18832,6 +18836,10 @@ msgstr "디스크에 있는 시리즈를 가져올 때 폴더 이름을 시리�
 #, fuzzy
 msgid "When most pages are very tall."
 msgstr "대부분의 페이지가 매우 길 때."
+
+#: src/api/inbox.ts
+msgid "When the catalogue lists a new work related to a series you read."
+msgstr ""
 
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "When the instance switch is on, the daily scan may replace files of series on this profile with better copies."

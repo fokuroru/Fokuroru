@@ -647,6 +647,60 @@ public class MangaBakaLocalStore(
         return found;
     }
 
+    /// <summary>The five direct relation columns, with the key a notification uses for each.</summary>
+    public static readonly IReadOnlyList<(string Column, string Kind)> DirectRelationKinds =
+    [
+        ("relationships_sequel", "sequel"),
+        ("relationships_prequel", "prequel"),
+        ("relationships_spin_off", "spinOff"),
+        ("relationships_side_story", "sideStory"),
+        ("relationships_main_story", "mainStory"),
+    ];
+
+    /// <summary>
+    /// The raw direct relation ids of each seed, as the dump lists them: no merge following, no
+    /// filtering. A seed with no row is absent. Empty when no dump is installed.
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<long, IReadOnlyList<(long Id, string Kind)>>> GetDirectRelationIdsAsync(
+        IReadOnlyCollection<long> seedIds, CancellationToken ct = default)
+    {
+        var result = new Dictionary<long, IReadOnlyList<(long Id, string Kind)>>();
+        if (seedIds.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return result;
+        }
+
+        using var conn = Open();
+        foreach (var chunk in seedIds.Distinct().Chunk(MaxInlineIds))
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT id, {string.Join(", ", DirectRelationKinds.Select(k => k.Column))}
+                FROM series WHERE id IN ({string.Join(",", chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+                """;
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var related = new List<(long Id, string Kind)>();
+                var seen = new HashSet<long>();
+                for (var i = 0; i < DirectRelationKinds.Count; i++)
+                {
+                    foreach (var id in ParseIdArray(GetString(reader, i + 1)))
+                    {
+                        if (seen.Add(id))
+                        {
+                            related.Add((id, DirectRelationKinds[i].Kind));
+                        }
+                    }
+                }
+
+                result[reader.GetInt64(0)] = related;
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// Direct relations (sequels, prequels, spin-offs, side/main stories) of the given
     /// library series, excluding anything already in the library. Merged entries are
@@ -915,6 +969,73 @@ public class MangaBakaLocalStore(
         }
 
         return winners;
+    }
+
+    /// <summary>Follows merged_with, so an id the dump has folded into another resolves to the survivor.</summary>
+    public virtual async Task<IReadOnlyDictionary<long, long>> ResolveCanonicalIdsAsync(
+        IReadOnlyCollection<long> ids, CancellationToken ct = default)
+    {
+        var wanted = ids.Where(id => id > 0).Distinct().ToList();
+        if (wanted.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return new Dictionary<long, long>();
+        }
+
+        using var conn = Open();
+        return (await ResolveChainsAsync(conn, wanted, ct)).ToDictionary(x => x.Key, x => x.Value.Canonical);
+    }
+
+    private static async Task<Dictionary<long, (long Canonical, string? State, string? Type)>> ResolveChainsAsync(
+        SqliteConnection conn, IReadOnlyList<long> ids, CancellationToken ct)
+    {
+        var rows = new Dictionary<long, (string? State, string? MergedWith, string? Type)>();
+        var pending = ids.ToList();
+        for (var hop = 0; hop <= 5 && pending.Count > 0; hop++)
+        {
+            var next = new List<long>();
+            foreach (var chunk in pending.Chunk(MaxInlineIds))
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""
+                    SELECT id, state, merged_with, type FROM series
+                    WHERE id IN ({string.Join(",", chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+                    """;
+                using var reader = await cmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    var row = (State: GetString(reader, 1), MergedWith: GetString(reader, 2), Type: GetString(reader, 3));
+                    rows[reader.GetInt64(0)] = row;
+                    if (row.State == "merged" &&
+                        long.TryParse(row.MergedWith, NumberStyles.Integer, CultureInfo.InvariantCulture, out var target) &&
+                        !rows.ContainsKey(target))
+                    {
+                        next.Add(target);
+                    }
+                }
+            }
+
+            pending = next.Distinct().ToList();
+        }
+
+        var result = new Dictionary<long, (long Canonical, string? State, string? Type)>(ids.Count);
+        foreach (var id in ids)
+        {
+            var current = id;
+            for (var hop = 0; hop <= 5 && rows.TryGetValue(current, out var row); hop++)
+            {
+                if (row.State == "merged" &&
+                    long.TryParse(row.MergedWith, NumberStyles.Integer, CultureInfo.InvariantCulture, out var target))
+                {
+                    current = target;
+                    continue;
+                }
+
+                result[id] = (current, row.State, row.Type);
+                break;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>

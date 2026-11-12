@@ -920,6 +920,7 @@ try
     builder.Services.AddSingleton<InboxAudienceResolver>();
     builder.Services.AddSingleton<InboxService>();
     builder.Services.AddSingleton<FollowedCreatorReleaseService>();
+    builder.Services.AddSingleton<RelatedWorkWatchService>();
 
     builder.Services.AddHttpClient(UpdateCheckService.HttpClientName, client =>
     {
@@ -1346,6 +1347,15 @@ try
             .WithIdentity("followed-creator-releases-trigger")
             .StartAt(DateTimeOffset.UtcNow.AddMinutes(20))
             .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever()));
+
+        // New sequels and spin-offs of library series.
+        q.AddJob<Maki.Api.Jobs.RelatedWorkWatchJob>(j => j
+            .WithIdentity(Maki.Api.Jobs.RelatedWorkWatchJob.Key));
+        q.AddTrigger(t => t
+            .ForJob(Maki.Api.Jobs.RelatedWorkWatchJob.Key)
+            .WithIdentity("related-work-watch-trigger")
+            .StartAt(DateTimeOffset.UtcNow.AddMinutes(22))
+            .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever().WithMisfireHandlingInstructionFireNow()));
 
         // Warms Discover's rail caches so the first visit after boot doesn't pay for the scan.
         // Also triggered on demand right after a MangaBaka dump install (see MangaBakaDumpRefreshJob).

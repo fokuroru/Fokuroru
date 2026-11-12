@@ -8937,6 +8937,10 @@ msgstr "New profile"
 msgid "New rail"
 msgstr "New rail"
 
+#: src/api/inbox.ts
+msgid "New sequels and spin-offs"
+msgstr "New sequels and spin-offs"
+
 #: src/pages/RequestsPage.tsx
 msgid "New series"
 msgstr "New series"
@@ -16094,6 +16098,10 @@ msgstr "When importing an existing series from disk: rename its folder to the Se
 #: src/components/settings/ReadingProfilesSection.tsx
 msgid "When most pages are very tall."
 msgstr "When most pages are very tall."
+
+#: src/api/inbox.ts
+msgid "When the catalogue lists a new work related to a series you read."
+msgstr "When the catalogue lists a new work related to a series you read."
 
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "When the instance switch is on, the daily scan may replace files of series on this profile with better copies."

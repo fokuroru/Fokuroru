@@ -5150,3 +5150,28 @@ msgstr ""
 #. English: A note can be at most {max} characters
 msgid "error.requests.noteTooLong"
 msgstr ""
+
+#. {title} is a catalogue title and is not translated.
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: {kind, select, sequel {{title} is a new sequel to a series you read.} prequel {{title} is a new prequel to a series you read.} spinOff {{title} is a new spin-off of a series you read.} sideStory {{title} is a new side story to a series you read.} mainStory {{title} is the main story of a series you read.} other {{title} is related to a series you read.}}
+#, fuzzy
+msgid "inbox.relatedWork.body"
+msgstr "{kind, select, sequel {{title} ist eine neue Fortsetzung einer Serie, die du gelesen hast.} prequel {{title} ist ein neues Prequel einer Serie, die du gelesen hast.} spinOff {{title} ist ein neuer Spin-off einer Serie, die du gelesen hast.} sideStory {{title} ist eine neue Nebengeschichte einer Serie, die du gelesen hast.} mainStory {{title} ist die Hauptgeschichte einer Serie, die du gelesen hast.} other {{title} hängt mit einer Serie zusammen, die du gelesen hast.}}"
+
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: {kind, select, sequel {New sequel} prequel {New prequel} spinOff {New spin-off} sideStory {New side story} mainStory {New main story} other {New related work}}
+#, fuzzy
+msgid "inbox.relatedWork.title"
+msgstr "{kind, select, sequel {Neue Fortsetzung} prequel {Neues Prequel} spinOff {Neuer Spin-off} sideStory {Neue Nebengeschichte} mainStory {Neue Hauptgeschichte} other {Neues verwandtes Werk}}"
+
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: {count, plural, one {# new work} other {# new works}} related to series you read.
+#, fuzzy
+msgid "inbox.relatedWorks.body"
+msgstr "{count, plural, one {# neues Werk} other {# neue Werke}} zu Serien, die du gelesen hast."
+
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: New sequels and spin-offs
+#, fuzzy
+msgid "inbox.relatedWorks.title"
+msgstr "Neue Fortsetzungen und Spin-offs"

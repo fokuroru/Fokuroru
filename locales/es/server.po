@@ -5150,3 +5150,28 @@ msgstr ""
 #. English: A note can be at most {max} characters
 msgid "error.requests.noteTooLong"
 msgstr ""
+
+#. {title} is a catalogue title and is not translated.
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: {kind, select, sequel {{title} is a new sequel to a series you read.} prequel {{title} is a new prequel to a series you read.} spinOff {{title} is a new spin-off of a series you read.} sideStory {{title} is a new side story to a series you read.} mainStory {{title} is the main story of a series you read.} other {{title} is related to a series you read.}}
+#, fuzzy
+msgid "inbox.relatedWork.body"
+msgstr "{kind, select, sequel {{title} es una nueva secuela de una serie que leíste.} prequel {{title} es una nueva precuela de una serie que leíste.} spinOff {{title} es un nuevo spin-off de una serie que leíste.} sideStory {{title} es una nueva historia paralela de una serie que leíste.} mainStory {{title} es la historia principal de una serie que leíste.} other {{title} está relacionada con una serie que leíste.}}"
+
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: {kind, select, sequel {New sequel} prequel {New prequel} spinOff {New spin-off} sideStory {New side story} mainStory {New main story} other {New related work}}
+#, fuzzy
+msgid "inbox.relatedWork.title"
+msgstr "{kind, select, sequel {Nueva secuela} prequel {Nueva precuela} spinOff {Nuevo spin-off} sideStory {Nueva historia paralela} mainStory {Nueva historia principal} other {Nueva obra relacionada}}"
+
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: {count, plural, one {# new work} other {# new works}} related to series you read.
+#, fuzzy
+msgid "inbox.relatedWorks.body"
+msgstr "{count, plural, one {# obra nueva} many {# obras nuevas} other {# obras nuevas}} relacionadas con series que leíste."
+
+#: src/Maki.Api/Services/RelatedWorkWatchService.cs
+#. English: New sequels and spin-offs
+#, fuzzy
+msgid "inbox.relatedWorks.title"
+msgstr "Nuevas secuelas y spin-offs"

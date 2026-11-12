@@ -68,6 +68,7 @@ import {
   type RecommendationDefaults,
   type RecommendationFilters,
   type RecommendationItem,
+  recommendationStub,
   type RecommendationRequest,
   type RecommendationApplyState,
 } from '../api/hooks'
@@ -1185,6 +1186,21 @@ function DiscoverBrowseTab({
   const { data: rootFolders } = useRootFolders()
   const navigate = useNavigate()
   const [detailItem, setDetailItem] = useState<RecommendationItem | null>(null)
+  // A sequel or spin-off notification links here with the new work's MangaBaka id.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openId = searchParams.get('open')
+  useEffect(() => {
+    if (!openId || !/^\d+$/.test(openId)) return
+    setDetailItem(recommendationStub(openId))
+  }, [openId])
+  const closeDetail = () => {
+    setDetailItem(null)
+    if (openId) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }
   const [expandedRail, setExpandedRail] = useState<DiscoverRail | null>(null)
   const seriesIdFor = useSeriesIdLookup()
 
@@ -1518,7 +1534,7 @@ function DiscoverBrowseTab({
         feedbackContext={{ surface: 'browse' }}
         inLibrarySeriesId={detailItem ? seriesIdFor(detailItem) : null}
         rootFolders={rootFolders}
-        onClose={() => setDetailItem(null)}
+        onClose={closeDetail}
       />
     </div>
   )

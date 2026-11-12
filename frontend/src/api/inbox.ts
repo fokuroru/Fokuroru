@@ -30,6 +30,7 @@ export type InboxEventType =
   | 'torrentProposalPending'
   | 'volumeUpgraded'
   | 'accountSecurity'
+  | 'newRelatedWork'
 
 export type InboxLevel = 'info' | 'warning' | 'error'
 
@@ -99,7 +100,7 @@ export const INBOX_CATEGORIES: {
     label: msg`Library`,
     types: ['newChapterAvailable', 'smartDownloadQueued', 'sourceMatchFinished', 'importListFinished'],
   },
-  { id: 'discover', label: msg`Discover`, types: ['followedCreatorRelease'] },
+  { id: 'discover', label: msg`Discover`, types: ['followedCreatorRelease', 'newRelatedWork'] },
   {
     id: 'downloads',
     label: msg`Downloads`,
@@ -153,6 +154,7 @@ export const INBOX_TYPE_LABELS: Record<InboxEventType, MessageDescriptor> = {
   torrentProposalPending: msg`Volume release proposed`,
   volumeUpgraded: msg`Volume upgraded`,
   accountSecurity: msg`Account security`,
+  newRelatedWork: msg`New sequels and spin-offs`,
 }
 
 /**
@@ -167,6 +169,7 @@ export const INBOX_TYPE_DESCRIPTIONS: Partial<Record<InboxEventType, MessageDesc
   upgradeRestoreFailed: msg`A file could not be put back after a failed upgrade and is waiting in the trash folder.`,
   torrentProposalPending: msg`A torrent volume release could replace files in a series and is waiting for your decision.`,
   volumeUpgraded: msg`A volume release replaced several chapter files in a series.`,
+  newRelatedWork: msg`When the catalogue lists a new work related to a series you read.`,
 }
 
 /** Only ever admin-visible, so the settings card hides these for everyone else. */

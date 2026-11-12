@@ -45,6 +45,9 @@ public enum InboxEventType
 
     /// <summary>Something changed how the account signs in, such as a single sign-on login being linked.</summary>
     AccountSecurity = 22,
+
+    /// <summary>MangaBaka lists a new sequel, prequel, spin-off, side story or main story of a library series.</summary>
+    NewRelatedWork = 27,
 }
 
 /// <summary>
