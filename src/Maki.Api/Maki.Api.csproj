@@ -56,6 +56,16 @@
     concurrent collection, returning free memory to the OS, and a moderate ConserveMemory setting
     (compact more, trade a little CPU) keep steady state in the 200–300 MB target range.
   -->
+  <!--
+    TieredPGO off: the instrumented tier between tier0 and tier1 is extra JIT work and code that is
+    never freed. Measured in paired runs: about 20% less CPU over cold artifact builds, recommendation
+    pools and searches, no step slower beyond noise (the vector index build within 2%), the same
+    credit scan time, and 20 to 25 MB less anonymous memory after a scan.
+  -->
+  <PropertyGroup>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+
   <PropertyGroup>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
