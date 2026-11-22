@@ -65,6 +65,7 @@ User-facing summary in `docs/features.md`. Two tiers share one reader setting: `
 - Auto also takes pages that measure soft (`lib/enhance/softness.ts`, Crété-Roffet blur on up to 24 native-resolution 160 px tiles, `SOFT_BLUR` 0.28). The threshold was calibrated on about 100 `.simulated` pages: screentone and clean line art 0.08 to 0.2, sub-800 px scans and soft colour webtoons 0.25 to 0.45, volumes up to 0.3. A measurement costs 10 to 35 ms, so `EnhancedPage` uses `knownSoft` during render and measures after paint; the paged preload measures pages ahead so a turn finds the answer cached. "Stretched" in `EnhanceScope` and `onStretched` now means "wanted by Auto", stretched or soft.
 - `enhanceSkipTiers` (default `['volume']`, filled by `ReaderPrefsSpec.Sanitized` when unset) turns enhance off for a chapter whose file tier is listed. The manifest's `tier` drives it through `enhanceFor()` in `ReaderPage`; pass that result, never `prefs.enhance`, to the views and `serverModelFor`, or the server queue still fills for a skipped chapter.
 - The engine's `enhance()` closes the source bitmap. A result produced with a `key` belongs to the engine's LRU: draw it with `drawImage`, never close or transfer it.
+- The browser engine lives only while a reader view uses it: `enhanceRuntime` counts `useEnhanceEngine(true)` consumers and, 15 s after the last unmounts, calls `disposeEnhanceEngine` (worker terminated, cache closed, state back to `off`; a `broken` state stays). Never keep an engine or a cached result past the view that asked for it.
 
 ## Model delivery
 
