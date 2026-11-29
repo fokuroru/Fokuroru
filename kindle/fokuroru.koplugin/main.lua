@@ -298,6 +298,11 @@ function Fokuroru:finishSync()
         :gsub("%%1", run.got):gsub("%%2", run.sent):gsub("%%3", run.failed)), 6)
 end
 
+function Fokuroru:pluginVersion()
+    local ok, meta = pcall(dofile, self.path .. "/_meta.lua")
+    return ok and type(meta) == "table" and tonumber(meta.version) or 0
+end
+
 local function ago(seconds)
     if seconds < 60 then return ("%ds"):format(seconds) end
     return ("%dm %ds"):format(math.floor(seconds / 60), seconds % 60)
@@ -305,7 +310,7 @@ end
 
 function Fokuroru:showStatus()
     local run = self.run
-    local lines = {}
+    local lines = { (_("Plugin version %1"):gsub("%%1", self:pluginVersion())) }
     if run then
         local job = run.jobs[run.i]
         lines[#lines + 1] = (_("Syncing: chapter %1 of %2")
@@ -593,7 +598,7 @@ end
 
 function Fokuroru:addToMainMenu(menu_items)
     menu_items.fokuroru = {
-        text = NAME,
+        text_func = function() return NAME .. " v" .. self:pluginVersion() end,
         sorting_hint = "tools",
         sub_item_table = {
             { text = _("Quick connect"), callback = function() self:quickConnect() end },
