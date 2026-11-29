@@ -231,6 +231,7 @@ function Fokuroru:doSync()
                 if cover or not present then
                     jobs[#jobs + 1] = {
                         path = path, tmp = path .. ".part", id = chapter.chapterId, cover = cover,
+                        name = series.title .. " " .. chapter.chapter,
                         url = not present and self:endpoint("/chapter/" .. chapter.chapterId .. "/device.cbz") or nil,
                     }
                 end
@@ -239,7 +240,7 @@ function Fokuroru:doSync()
         self:pruneRead(series.chapters)
     end
 
-    self.run = { jobs = jobs, i = 0, got = 0, failed = 0, sent = sent }
+    self.run = { jobs = jobs, i = 0, got = 0, failed = 0, sent = sent, started = os.time() }
     if #jobs > 0 then
         toast(_("Syncing in the background. Stop it from the Fōkurōru menu."))
     end
@@ -264,8 +265,11 @@ function Fokuroru:nextJob()
     end
 
     run.pid = pid
+    run.size, run.moved = 0, os.time()
     local function poll()
         if self.run ~= run then return end
+        local size = lfs.attributes(job.tmp, "size") or lfs.attributes(job.path, "size") or 0
+        if size ~= run.size then run.size, run.moved = size, os.time() end
         if ffiutil.isSubProcessDone(pid) then
             run.pid = nil
             if lfs.attributes(job.path, "mode") == "file" then
@@ -292,6 +296,41 @@ function Fokuroru:finishSync()
     self:save()
     toast((_("Synced. %1 new chapters, %2 progress updates sent, %3 failed.")
         :gsub("%%1", run.got):gsub("%%2", run.sent):gsub("%%3", run.failed)), 6)
+end
+
+local function ago(seconds)
+    if seconds < 60 then return ("%ds"):format(seconds) end
+    return ("%dm %ds"):format(math.floor(seconds / 60), seconds % 60)
+end
+
+function Fokuroru:showStatus()
+    local run = self.run
+    local lines = {}
+    if run then
+        local job = run.jobs[run.i]
+        lines[#lines + 1] = (_("Syncing: chapter %1 of %2")
+            :gsub("%%1", run.i):gsub("%%2", #run.jobs))
+        if job then
+            lines[#lines + 1] = job.name or ""
+            local idle = os.time() - run.moved
+            lines[#lines + 1] = (_("Downloaded %1 MB")
+                :gsub("%%1", ("%.1f"):format((run.size or 0) / 1048576)))
+            lines[#lines + 1] = idle < 15 and _("Data is arriving.")
+                or (_("No data for %1. It may be stuck; Stop sync and run Sync now again.")
+                    :gsub("%%1", ago(idle)))
+        end
+        lines[#lines + 1] = (_("Done %1, failed %2, running for %3")
+            :gsub("%%1", run.got):gsub("%%2", run.failed):gsub("%%3", ago(os.time() - run.started)))
+    elseif self.syncing then
+        lines[#lines + 1] = _("Contacting the server and checking your titles.")
+    else
+        lines[#lines + 1] = _("Not syncing.")
+    end
+    if self.state.last_sync then
+        lines[#lines + 1] = (_("Last finished sync: %1 ago")
+            :gsub("%%1", ago(os.time() - self.state.last_sync)))
+    end
+    UIManager:show(InfoMessage:new{ text = NAME .. "\n" .. table.concat(lines, "\n"), timeout = 15 })
 end
 
 function Fokuroru:stopSync()
@@ -559,6 +598,7 @@ function Fokuroru:addToMainMenu(menu_items)
         sub_item_table = {
             { text = _("Quick connect"), callback = function() self:quickConnect() end },
             { text = _("Choose titles to sync"), callback = function() self:chooseTitles() end },
+            { text = _("Sync status"), callback = function() self:showStatus() end },
             { text = _("Stop sync"), enabled_func = function() return self.run ~= nil end,
               callback = function() self:stopSync() end },
             { text = _("Sync now"), callback = function() self:syncWhenOnline() end },
