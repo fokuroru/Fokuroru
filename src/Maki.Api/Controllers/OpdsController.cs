@@ -330,7 +330,7 @@ public class OpdsController(
         ratio = Math.Clamp(ratio, 0.5, 3);
         var dir = Path.Combine(paths.ReaderCacheDir, "device");
         Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, $"{slice.ChapterId}-{slice.ChapterFileId}-{slice.ArchiveSize}-{(int)(ratio * 100)}.cbz");
+        var file = Path.Combine(dir, $"{slice.ChapterId}-{slice.ChapterFileId}-{slice.ArchiveSize}-{(int)(ratio * 100)}-j.cbz");
         if (!System.IO.File.Exists(file))
         {
             var temp = $"{file}.{Guid.NewGuid():N}.tmp";
@@ -353,6 +353,13 @@ public class OpdsController(
                         var bytes = buffer.ToArray();
                         var tiles = Maki.Core.Images.StripSlicer.Split(bytes, ratio);
                         var extension = Path.GetExtension(entry);
+                        if (tiles is null && !extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                            && !extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+                            && !extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
+                        {
+                            tiles = [Maki.Core.Images.Raster.Decode(bytes, 3).EncodeJpeg(85)];
+                        }
+
                         for (var j = 0; j < (tiles?.Count ?? 1); j++)
                         {
                             var part = zip.CreateEntry($"{i:D4}_{j:D2}{(tiles is null ? extension : ".jpg")}", System.IO.Compression.CompressionLevel.NoCompression);
