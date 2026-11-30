@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
@@ -50,6 +51,24 @@ public class HostStartupTests : IDisposable
             Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await client.PostAsync("/api/v1/health/refresh", null)).StatusCode);
     }
+    [Fact]
+    public async Task Swagger_in_production_needs_a_signed_in_user()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.GetAsync("/swagger/v1/swagger.json")).StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Maki.Data.MakiDbContext>();
+        var user = new Maki.Data.Identity.MakiUser { UserName = "swagger-user", NormalizedUserName = "SWAGGER-USER", Permissions = Maki.Core.Security.MakiPermission.None, AllRootFolders = true };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        const string secret = "swagger-integration-test-key";
+        db.UserApiKeys.Add(new Maki.Data.Identity.UserApiKey { UserId = user.Id, Name = "swagger test", KeyHash = Maki.Api.Auth.ApiKeyCrypto.Hash(secret), Prefix = "swagger", Scope = Maki.Data.Identity.UserApiKeyScope.Full, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        client.DefaultRequestHeaders.Add("X-Api-Key", secret);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.GetAsync("/swagger/v1/swagger.json")).StatusCode);
+    }
+
     private readonly string _configDir;
     private readonly string? _previousConfigDir;
 

@@ -1082,7 +1082,7 @@ try
         });
     builder.Services.AddSignalR();
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddSwaggerGen();
+    builder.Services.AddSwaggerGen(o => o.CustomSchemaIds(t => t.FullName!.Replace('+', '.')));
     builder.Services.AddQuartz(q =>
     {
         // Well above the default ten. The artifact builds serialise on ArtifactBuildGate rather
@@ -1666,14 +1666,11 @@ try
     app.UseAuthorization();
     app.UseMiddleware<AntiforgeryTokenMiddleware>();
 
-    // Swagger documents every endpoint in the app including the ones that replace config.json and
-    // the database. It stays available in Development and is otherwise off — it is not /api-prefixed,
-    // so it was never covered by the old key check and was reachable anonymously on every instance.
-    if (app.Environment.IsDevelopment())
-    {
-        app.UseSwagger();
-        app.UseSwaggerUI();
-    }
+    // Swagger lists every endpoint, admin and config ones included. It is not /api-prefixed, but it sits after
+    // UseAuthorization, so the fail-closed fallback policy answers 401 to anyone not signed in (pinned by
+    // HostStartupTests). Any signed-in user can read it; the endpoints behind it still enforce their own permissions.
+    app.UseSwagger();
+    app.UseSwaggerUI();
 
     app.MapControllers();
     app.MapHub<EventsHub>("/signalr/events");
