@@ -46,6 +46,9 @@ public record HomeRecentSeriesItem(
     string? NewestChapterLabel,
     int? ReadChapterId);
 
+/// <summary>The series most recently let out of the bank, with its cover.</summary>
+public record HomeLatestBankedItem(int SeriesId, string SeriesTitle, string? CoverUrl, DateTime ReleasedAt);
+
 /// <summary>
 /// View-shaped queries for the Home dashboard.
 /// <para>
@@ -387,6 +390,38 @@ public class HomeController(MakiDbContext db, ContinueReadingService continueRea
             .ToList();
 
         return Ok(items);
+    }
+
+    /// <summary>
+    /// The series whose banked chapters were released most recently (see <see cref="BankReleaseJob"/>):
+    /// its title and cover. 404 when nothing has been released yet.
+    /// </summary>
+    [HttpGet("latest-banked")]
+    public async Task<IActionResult> LatestBanked(CancellationToken ct)
+    {
+        var latest = await db.Chapters
+            .AsNoTracking()
+            .Where(c => c.BankReleasedAt != null)
+            .OrderByDescending(c => c.BankReleasedAt)
+            .Select(c => new { c.SeriesId, ReleasedAt = c.BankReleasedAt!.Value })
+            .FirstOrDefaultAsync(ct);
+        if (latest is null)
+        {
+            return NotFound();
+        }
+
+        var series = await db.Series
+            .AsNoTracking()
+            .Where(s => s.Id == latest.SeriesId)
+            .Select(s => new { s.Id, s.Title, s.CoverPath, s.LastMetadataRefresh })
+            .FirstOrDefaultAsync(ct);
+        return series is null
+            ? NotFound()
+            : Ok(new HomeLatestBankedItem(
+                series.Id,
+                series.Title,
+                SeriesDto.CoverUrlFor(series.Id, series.CoverPath, series.LastMetadataRefresh),
+                latest.ReleasedAt));
     }
 
     /// <summary>

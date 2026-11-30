@@ -55,6 +55,20 @@ GET {base}/api/v1/opds/{token}/recent.json?limit=10&groupBySeries=true
 Re-downloads, repairs and relinked files are not counted as new chapters. A wrong or revoked token, or
 a disabled catalogue, answers 404.
 
+### Latest banked release
+
+```
+GET {base}/api/v1/opds/{token}/banked.json
+```
+
+```json
+{ "seriesId": 139, "seriesTitle": "The Cutest Boy is Waiting for Me at Home",
+  "releasedAt": "2026-10-11T02:50:11Z", "cover": "/api/v1/opds/<token>/cover/139" }
+```
+
+The series whose banked chapters were let out most recently. `cover` is a path, as above. It answers 404
+when nothing has been released from the bank yet, as well as for a wrong token.
+
 ### Library totals
 
 ```

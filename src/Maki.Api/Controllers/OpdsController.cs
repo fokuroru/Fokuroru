@@ -184,6 +184,19 @@ public class OpdsController(
             ? NotFound()
             : Ok(await catalog.LatestChaptersAsync(Context(token), limit, groupBySeries, ct));
 
+    /// <summary>The series most recently released from the chapter bank, with its cover path. 404 when none yet or for a wrong token.</summary>
+    [HttpGet("banked.json")]
+    public async Task<IActionResult> BankedJson(string token, CancellationToken ct)
+    {
+        if (await AuthorizeAsync(token, ct) is null)
+        {
+            return NotFound();
+        }
+
+        var latest = await catalog.LatestBankedAsync(Context(token), ct);
+        return latest is null ? NotFound() : Ok(latest);
+    }
+
     /// <summary>
     /// Library totals (series, downloaded chapters, files, pages, bytes) as JSON for a dashboard. Same
     /// token and the same 404 for a wrong one as the feeds around it.

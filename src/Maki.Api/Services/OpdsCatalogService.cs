@@ -49,6 +49,9 @@ public record DeviceSeries(
 
 public record LatestChaptersFeed(DateTime GeneratedAt, int Count, IReadOnlyList<LatestChapterItem> Items);
 
+/// <summary>The series most recently let out of the chapter bank. <c>Cover</c> is relative, as on <see cref="LatestChapterItem"/>.</summary>
+public record LatestBankedFeed(int SeriesId, string SeriesTitle, DateTime ReleasedAt, string? Cover);
+
 /// <summary>
 /// What the server holds, for dashboards. <c>Chapters</c> counts chapters that have a file, the same
 /// "downloaded" figure the Stats page shows; <c>ChaptersTracked</c> also counts ones only listed by a
@@ -419,6 +422,32 @@ public class OpdsCatalogService(
             .ToList();
 
         return new LatestChaptersFeed(DateTime.UtcNow, items.Count, items);
+    }
+
+    /// <summary>The series whose banked chapters were released last, or null when none has been. Global filters apply.</summary>
+    public async Task<LatestBankedFeed?> LatestBankedAsync(OpdsContext ctx, CancellationToken ct)
+    {
+        var latest = await db.Chapters
+            .AsNoTracking()
+            .Where(c => c.BankReleasedAt != null)
+            .OrderByDescending(c => c.BankReleasedAt)
+            .Select(c => new { c.SeriesId, ReleasedAt = c.BankReleasedAt!.Value })
+            .FirstOrDefaultAsync(ct);
+        if (latest is null)
+        {
+            return null;
+        }
+
+        var series = await db.Series
+            .AsNoTracking()
+            .Where(s => s.Id == latest.SeriesId)
+            .Select(s => new { s.Id, s.Title, s.CoverPath })
+            .FirstOrDefaultAsync(ct);
+        return series is null
+            ? null
+            : new LatestBankedFeed(
+                series.Id, series.Title, DateTime.SpecifyKind(latest.ReleasedAt, DateTimeKind.Utc),
+                series.CoverPath is null ? null : ctx.Cover(series.Id));
     }
 
     /// <summary>
