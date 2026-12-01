@@ -148,7 +148,7 @@ export function SeriesPreviewReader({
   const [fullscreen, setFullscreen] = useState(false)
   const noBookmarks = useMemo(() => new Set<number>(), [])
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const { wide, measure } = usePageAspects(urls)
+  const { wide, measure } = usePageAspects(urls, false)
   const spreads = useSpreads(urls.length, wide, mode === 'double')
   const spreadIndex = useMemo(() => spreadIndexOf(spreads, page), [spreads, page])
   const seekToPage = useCallback((index: number) => {

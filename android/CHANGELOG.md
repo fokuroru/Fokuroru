@@ -4,6 +4,9 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.12 (91)
+- The reader reads every page's size before showing a chapter and waits for split pages to be joined, so a loose half is never shown and then swapped.
+
 ## 0.6.11 (90)
 - In single-page view the facing side of the book shows the back of the real previous page, not a hidden half of a joined page.
 

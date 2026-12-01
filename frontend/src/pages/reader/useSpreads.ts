@@ -11,7 +11,7 @@ import { isStitched } from './stitchPages'
  * ratio only to decide whether a page is a two-page spread, and by then the image is loading
  * anyway.
  */
-export function usePageAspects(urls: string[]) {
+export function usePageAspects(urls: string[], probe: boolean) {
   const [sizes, setSizes] = useState<Record<number, [number, number]>>({})
 
   useEffect(() => {
@@ -47,37 +47,39 @@ export function usePageAspects(urls: string[]) {
   // Width over height of the tallest single page seen, the shape short pages are evened out to.
   const sheetAspect = useMemo(() => tallestSheet(sizes, strip), [sizes, strip])
 
-  // Halves pair from the start of their run, so once a chapter shows any, size every page.
-  const hasHalves = useMemo(
-    () => Object.keys(sizes).some((key) => sizes[Number(key) - 1] && isPagePair(sizes[Number(key) - 1]!, sizes[Number(key)]!)),
-    [sizes],
-  )
+  // Whether pages join decides what a page looks like, so every page's size is read from its
+  // header before the book is shown; the download stops once the size is known.
+  const [settled, setSettled] = useState(false)
   useEffect(() => {
-    if (!hasHalves) return
+    setSettled(!probe)
+    if (!probe) return
     const probes = urls.map((src) => {
       const image = new Image()
       image.src = src
       return image
     })
+    const started = Date.now()
     const timer = setInterval(() => {
       let pending = false
       probes.forEach((image, index) => {
         if (!image.src) return
         if (image.naturalWidth) {
           measure(index, image)
-          // Only the header was wanted; the reader loads the page itself when it gets there.
           if (!image.complete) image.src = ''
         } else if (!image.complete) pending = true
       })
-      if (!pending) clearInterval(timer)
+      if (!pending || Date.now() - started > PROBE_DEADLINE_MS) {
+        clearInterval(timer)
+        setSettled(true)
+      }
     }, 50)
     return () => {
       clearInterval(timer)
       probes.forEach((image) => (image.src = ''))
     }
-  }, [hasHalves, urls, measure])
+  }, [probe, urls, measure])
 
-  return { wide, strip, measure, sheetAspect }
+  return { wide, strip, measure, sheetAspect, settled }
 }
 
 /**
@@ -140,6 +142,7 @@ export function stripGroups(strip: Record<number, boolean>, pageCount: number): 
 }
 
 const MIN_SHEET_ASPECT = 0.45
+const PROBE_DEADLINE_MS = 4000
 const NO_GROUPS: number[][] = []
 
 /**
