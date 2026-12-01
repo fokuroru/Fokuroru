@@ -40,7 +40,11 @@ export function usePageAspects(urls: string[]) {
     // Slices of one long strip share a width but differ in height; printed spreads share both.
     const byWidth = new Map<number, number[]>()
     for (const [, [w, h]] of shaped) byWidth.set(w, [...(byWidth.get(w) ?? []), h])
+    // A wide page is a spread only while wide pages are the exception; a chapter of mostly wide
+    // pages is landscape, not a run of spreads.
+    const mostlyWide = shaped.length * 2 >= Object.keys(sizes).length
     const sliced = (w: number) => {
+      if (mostlyWide) return true
       const hs = byWidth.get(w) ?? []
       return new Set(hs).size >= 2
     }

@@ -251,6 +251,7 @@ function PagedPage({
   tone,
   fit,
   shaping,
+  spread,
   enhance,
   page,
   server,
@@ -266,6 +267,8 @@ function PagedPage({
   tone: string | undefined
   fit: ReaderFit
   shaping: PageShaping
+  /** The chapter as a whole counts this page as a two-page spread, not just its shape. */
+  spread: boolean
   enhance: PageEnhance | null
   page: number
   server: ServerEnhance | null
@@ -307,7 +310,7 @@ function PagedPage({
 
   const ready = state === 'ready' && image !== null
   const natural = ready ? { width: image.naturalWidth, height: image.naturalHeight } : null
-  const wide = natural !== null && isSpreadShape(natural.width, natural.height)
+  const wide = spread && natural !== null && isSpreadShape(natural.width, natural.height)
   const crop = useMemo(() => (ready && shaping.crop ? cropRegion(image) : null), [ready, image, shaping.crop])
   const region = partOf(crop, wide ? shaping.part : 'whole')
   const rotate = wide ? shaping.rotate : 0
@@ -1049,6 +1052,7 @@ export default function PagedView({
             tone={tone}
             fit={fit}
             shaping={standby ? shaping : shapingFor(shown.spread, shown.half)}
+            spread={!!wideMap[page]}
             enhance={pageEnhance}
             page={page}
             server={server}
