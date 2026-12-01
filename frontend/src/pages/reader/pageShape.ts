@@ -25,6 +25,22 @@ export function isStripShape(width: number, height: number): boolean {
   return height > 0 && width / height > SPREAD_MAX_RATIO
 }
 
+// Height over width of a single printed page, trimmed or not.
+const PAGE_MIN_TALL = 1.2
+const PAGE_MAX_TALL = 1.9
+
+/**
+ * Two images of one width, each wider than tall, that stack into the shape of one printed page:
+ * a page a source cut in two. Comics keep one page size, so pieces that only make sense together are halves.
+ */
+export function isPagePair(top: [number, number], bottom: [number, number]): boolean {
+  const [w, h1] = top
+  const [w2, h2] = bottom
+  if (w !== w2 || h1 >= w || h2 >= w) return false
+  const tall = (h1 + h2) / w
+  return tall >= PAGE_MIN_TALL && tall <= PAGE_MAX_TALL
+}
+
 export type PagePart = 'whole' | 'left' | 'right'
 
 // Long edge of the copy the margins are measured on. Downscaling averages away JPEG noise and
@@ -167,6 +183,9 @@ const guesses = new Map<string, boolean>()
  * only reads right stacked back together. A real spread run repeats one size.
  */
 function isSliceRun(images: HTMLImageElement[]): boolean {
+  const size = (i: number): [number, number] => [images[i]!.naturalWidth, images[i]!.naturalHeight]
+  // Halves of print pages read as pages once joined, so they are not a webtoon.
+  if (images.some((_, i) => i > 0 && isPagePair(size(i - 1), size(i)))) return false
   const byWidth = new Map<number, number[]>()
   for (const { naturalWidth: w, naturalHeight: h } of images) {
     if (isSpreadShape(w, h)) byWidth.set(w, [...(byWidth.get(w) ?? []), h])

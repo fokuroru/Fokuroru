@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { bookSpreads } from './bookLayout'
-import { isSpreadShape, isStripShape } from './pageShape'
+import { isPagePair, isSpreadShape, isStripShape } from './pageShape'
 
 /**
  * Page aspect ratios, measured in the browser as images load.
@@ -12,13 +12,11 @@ import { isSpreadShape, isStripShape } from './pageShape'
  */
 export function usePageAspects(urls: string[]) {
   const [sizes, setSizes] = useState<Record<number, [number, number]>>({})
-  const [strip, setStrip] = useState<Record<number, boolean>>({})
   // Width over height of the tallest single page seen, the shape short pages are evened out to.
   const [sheetAspect, setSheetAspect] = useState<number | null>(null)
 
   useEffect(() => {
     setSizes({})
-    setStrip({})
     setSheetAspect(null)
   }, [urls])
 
@@ -26,8 +24,6 @@ export function usePageAspects(urls: string[]) {
     if (!image.naturalWidth || !image.naturalHeight) return
     const { naturalWidth: w, naturalHeight: h } = image
     setSizes((current) => (current[index]?.[0] === w && current[index]?.[1] === h ? current : { ...current, [index]: [w, h] }))
-    const isStrip = isStripShape(image.naturalWidth, image.naturalHeight)
-    setStrip((current) => (current[index] === isStrip ? current : { ...current, [index]: isStrip }))
     const aspect = image.naturalWidth / image.naturalHeight
     // Webtoon slices are far taller than any page; evening a chapter out to one would squash it.
     if (aspect >= MIN_SHEET_ASPECT && aspect <= 1) {
@@ -51,7 +47,38 @@ export function usePageAspects(urls: string[]) {
     return Object.fromEntries(Object.entries(sizes).map(([i, [w, h]]) => [i, isSpreadShape(w, h) && !sliced(w)]))
   }, [sizes])
 
+  const strip = useMemo(() => joinsPrevious(sizes), [sizes])
+
   return { wide, strip, measure, sheetAspect }
+}
+
+/**
+ * Pages that belong under the one before: a strip sliced off a tall image, or the second half of a
+ * print page a source cut in two (see isPagePair). A half never takes a third piece.
+ */
+export function joinsPrevious(sizes: Record<number, [number, number]>): Record<number, boolean> {
+  const joins: Record<number, boolean> = {}
+  for (const key of Object.keys(sizes)) {
+    const i = Number(key)
+    const [w, h] = sizes[i]!
+    const above = sizes[i - 1]
+    if (isStripShape(w, h)) joins[i] = i > 0
+    else if (above && !joins[i - 1] && isPagePair(above, [w, h]) && runStart(sizes, i - 1, w) % 2 === (i - 1) % 2) joins[i] = true
+  }
+  return joins
+}
+
+// First piece of the run of short same-width pieces ending at `last`, so halves pair from their
+// real start. A run whose start is not measured yet gives -1, which never matches a parity.
+function runStart(sizes: Record<number, [number, number]>, last: number, width: number): number {
+  let i = last
+  while (i > 0) {
+    const before = sizes[i - 1]
+    if (!before) return -1
+    if (before[0] !== width || before[1] >= width) break
+    i--
+  }
+  return i
 }
 
 export type Spread = number[]
