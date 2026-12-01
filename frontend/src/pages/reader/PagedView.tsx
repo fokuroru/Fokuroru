@@ -56,6 +56,7 @@ const STANDBY: React.CSSProperties = { position: 'fixed', inset: 0, visibility: 
 export interface PaperOptions {
   contentPages: number
   spreads: Spread[]
+  hidden?: ReadonlySet<number>
   align: ReaderPageAlign
   even: ReaderEvenPages
   /** Width over height of the tallest page measured in the chapter so far. */
@@ -687,7 +688,7 @@ export default function PagedView({
 
   // The book: every spread lies open as a left and a right face. A two-page spread covers both, a
   // half each; the half drawn on the left in left-to-right space is the image's right half when mirrored.
-  const { faceOf, backOf, opening, backCover } = bookFaces(urls, wideMap, mirror, double, paper?.contentPages ?? urls.length)
+  const { faceOf, backOf, opening, backCover } = bookFaces(urls, wideMap, mirror, double, paper?.contentPages ?? urls.length, paper?.hidden)
   const shownOpening = opening(shown.spread)
   const actualOnLeft = shownOpening.left?.page === shown.spread[0]
   const facingRight = double ? actualOnLeft !== mirror : mirror

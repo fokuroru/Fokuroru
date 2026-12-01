@@ -926,6 +926,7 @@ export default function ReaderPage() {
               paper={{
                 contentPages: pageCount,
                 spreads: drawnSpreads,
+                hidden: stripped,
                 align: prefs.pageAlign,
                 even: prefs.evenPages,
                 sheetAspect,

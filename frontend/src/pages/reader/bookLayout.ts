@@ -39,7 +39,27 @@ export function contentPage(page: number, contentPages: number): number {
   return page === contentPages ? 0 : Math.max(0, Math.min(page, contentPages - 1))
 }
 
-export function bookFaces(urls: string[], wide: Readonly<Record<number, boolean>>, mirror: boolean, double: boolean, contentPages: number) {
+const NO_HIDDEN: ReadonlySet<number> = new Set()
+
+export function bookFaces(
+  urls: string[],
+  wide: Readonly<Record<number, boolean>>,
+  mirror: boolean,
+  double: boolean,
+  contentPages: number,
+  // Pieces drawn inside the page before them (joined halves, strips): never a face of their own.
+  hidden: ReadonlySet<number> = NO_HIDDEN,
+) {
+  const after = (page: number) => {
+    let next = page + 1
+    while (hidden.has(next)) next++
+    return next
+  }
+  const before = (page: number) => {
+    let previous = page - 1
+    while (hidden.has(previous)) previous--
+    return previous
+  }
   const bound = urls.length === contentPages + 3
   const backCover = bound ? contentPages + 2 : -1
   const insideBack = bound ? contentPages + 1 : -1
@@ -61,8 +81,8 @@ export function bookFaces(urls: string[], wide: Readonly<Record<number, boolean>
   const backOf = (face: Face): Face | null => {
     if (face.page === 0) return blank(true)
     if (face.page === insideBack) return faceOf(backCover)
-    if (bound && face.page === contentPages - 1) return blank(false, 'back')
-    const next = face.page === contentPages ? 1 : face.page + 1
+    if (bound && face.page < contentPages && after(face.page) >= contentPages) return blank(false, 'back')
+    const next = face.page === contentPages ? 1 : after(face.page)
     if (wide[next]) return faceOf(next, near)
     return { ...face, mirrored: !face.mirrored }
   }
@@ -72,12 +92,13 @@ export function bookFaces(urls: string[], wide: Readonly<Record<number, boolean>
     if (first === backCover) return { left: faceOf(first), right: null }
     if (pages.length === 2) return { left: faceOf(first), right: faceOf(pages[1]!) }
     if (first < contentPages && wide[first]) return { left: faceOf(first, near), right: faceOf(first, far) }
-    if (first === 1 || first === contentPages || first === insideBack || (double && wide[first - 1])) {
+    if (first === 1 || first === contentPages || first === insideBack || (double && wide[before(first)])) {
       return { left: blank(first === 1 || first === contentPages || contentPages === 1), right: faceOf(first) }
     }
     if (double) return { left: faceOf(first), right: blank(false, 'back') }
-    const before = faceOf(first - 1, wide[first - 1] ? far : 'whole')
-    return { left: before && backOf(before), right: faceOf(first) }
+    const previous = before(first)
+    const behind = faceOf(previous, wide[previous] ? far : 'whole')
+    return { left: behind && backOf(behind), right: faceOf(first) }
   }
   return { faceOf, backOf, opening, backCover }
 }
