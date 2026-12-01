@@ -1,3 +1,4 @@
+using Maki.Api.Services;
 using Maki.Api.Services.Watermarks;
 using Maki.Core.Configuration;
 using Maki.Core.Entities;
@@ -123,12 +124,71 @@ public class WatermarkPagesTests : IDisposable
         var served = await pages.CleanAsync(file, FileSize, 0, marked.EncodePng(), default);
 
         Assert.NotNull(served);
-        Assert.Equal(ImageFormat.Webp, ImageCodec.DetectFormat(served));
-        var back = Raster.Decode(served!, 3);
+        Assert.Equal("image/webp", served.Value.ContentType);
+        Assert.Equal(ImageFormat.Webp, ImageCodec.DetectFormat(served.Value.Bytes));
+        var back = Raster.Decode(served.Value.Bytes, 3);
         var centre = ((40 + 10) * Width + 300 + 30) * 3;
         Assert.InRange(back.Pixels[centre], 80, 100);
         Assert.InRange(back.Pixels[centre + 2], 190, 210);
         Assert.Null(await pages.CleanAsync(file, FileSize, 1, marked.EncodePng(), default));
+    }
+
+    [Fact]
+    public void A_file_no_chapter_reads_from_is_never_due()
+    {
+        var seriesId = _db.SeedSeries();
+        using var db = _db.NewContext();
+        var linked = new ChapterFile { SeriesId = seriesId, RelativePath = "S/c1.cbz", SourceName = "test", DateAdded = DateTime.UtcNow, Size = FileSize };
+        var unlinked = new ChapterFile { SeriesId = seriesId, RelativePath = "S/c2.cbz", SourceName = "test", DateAdded = DateTime.UtcNow, Size = FileSize };
+        db.ChapterFiles.AddRange(linked, unlinked);
+        db.SaveChanges();
+        db.Chapters.Add(new Chapter { SeriesId = seriesId, Number = 1, Language = "en", ChapterFileId = linked.Id });
+        db.SaveChanges();
+
+        Assert.Equal([linked.Id], WatermarkScanWorker.Dirty(db).Select(f => f.Id).ToList());
+    }
+
+    [Fact]
+    public async Task Progress_counts_searched_files_out_of_those_the_scan_covers()
+    {
+        var seriesId = _db.SeedSeries();
+        using (var db = _db.NewContext())
+        {
+            var files = Enumerable.Range(1, 3)
+                .Select(n => new ChapterFile { SeriesId = seriesId, RelativePath = $"S/c{n}.cbz", SourceName = "test", DateAdded = DateTime.UtcNow, Size = FileSize })
+                .ToList();
+            var unlinked = new ChapterFile { SeriesId = seriesId, RelativePath = "S/x.cbz", SourceName = "test", DateAdded = DateTime.UtcNow, Size = FileSize };
+            db.ChapterFiles.AddRange([.. files, unlinked]);
+            db.SaveChanges();
+            db.Chapters.AddRange(files.Select((f, i) => new Chapter { SeriesId = seriesId, Number = i + 1, Language = "en", ChapterFileId = f.Id }));
+            db.WatermarkScans.Add(new WatermarkScan
+            {
+                ChapterFileId = files[0].Id, SeriesId = seriesId, FileSize = FileSize, Version = WatermarkScanWorker.Version, Hits = "", ScannedAtUtc = DateTime.UtcNow,
+            });
+            db.WatermarkScans.Add(new WatermarkScan
+            {
+                ChapterFileId = files[1].Id, SeriesId = seriesId, FileSize = FileSize + 1, Version = WatermarkScanWorker.Version, Hits = "", ScannedAtUtc = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+
+        var settings = new FakeAppSettings();
+        var worker = new WatermarkScanWorker(_db.ScopeFactory(), settings,
+            new WatermarkPages(_db.ScopeFactory(), settings, NullLogger<WatermarkPages>.Instance),
+            new ReaderArchiveCache(NullLogger<ReaderArchiveCache>.Instance), NullLogger<WatermarkScanWorker>.Instance);
+
+        Assert.Equal((1, 3), await worker.ProgressAsync(default));
+        Assert.Null(worker.Current.Series);
+
+        using (var db = _db.NewContext())
+        {
+            var second = db.WatermarkScans.Single(r => r.FileSize == FileSize + 1);
+            second.FileSize = FileSize;
+            db.SaveChanges();
+        }
+
+        WatermarkScanWorker.Signal();
+        Assert.Equal((2, 3), await worker.ProgressAsync(default));
     }
 
     [Fact]

@@ -121,8 +121,8 @@ public sealed class UpscaleWorker(
 
             if (watermarks?.Applies(job.Slice.ChapterFileId, job.Slice.ArchiveSize, job.Key.AbsIndex) == true)
             {
-                page = await watermarks.CleanAsync(
-                    job.Slice.ChapterFileId, job.Slice.ArchiveSize, job.Key.AbsIndex, page, ct) ?? page;
+                page = (await watermarks.CleanAsync(
+                    job.Slice.ChapterFileId, job.Slice.ArchiveSize, job.Key.AbsIndex, page, ct))?.Bytes ?? page;
             }
 
             var result = await upscaler.UpscaleAsync(page, job.Key.Model, ct);

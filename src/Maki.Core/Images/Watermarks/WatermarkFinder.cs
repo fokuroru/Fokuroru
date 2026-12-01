@@ -16,6 +16,9 @@ public sealed class WatermarkFinder
     private const int Pad = 2;
     private const float MinStd = 2.5f;
 
+    /// <summary>Rows searched past the top and bottom of the page.</summary>
+    private const int Edge = 4;
+
     private readonly int _markX;
     private readonly int _tw;
     private readonly int _th;
@@ -118,32 +121,37 @@ public sealed class WatermarkFinder
             return hits;
         }
 
+        // The search strip may run off the page at a side: those columns stay flat, as the rows past the
+        // top and bottom do, so a stamp flush with a side edge is matched at its own column.
         var x0 = _markX - Pad - Tolerance;
         var sw = _tw + 2 * Tolerance;
-        if (x0 < 0 || x0 + sw > width)
+        var lo = Math.Max(0, x0);
+        var hi = Math.Min(width, x0 + sw);
+        if (hi - lo < MarkSize.Width / 2 + Pad)
         {
-            var lo = Math.Max(0, x0);
-            var hi = Math.Min(width, x0 + sw);
-            if (hi - lo < _tw)
-            {
-                return hits;
-            }
-
-            sw = hi - lo;
-            x0 = lo;
+            return hits;
         }
 
-        var luma = Luma(rgb, width, height, x0 - 1, sw + 2);
-        var g = Gradient(luma, sw + 2, height);
-        g = Crop(g, sw + 2, height, 1, sw);
-        for (var p = 0; p < g.Length; p++)
+        var lw = hi - lo;
+        var luma = Luma(rgb, width, height, lo - 1, lw + 2);
+        var onPage = Gradient(luma, lw + 2, height);
+        onPage = Crop(onPage, lw + 2, height, 1, lw);
+        for (var p = 0; p < onPage.Length; p++)
         {
-            g[p] = MathF.Min(g[p], _cap);
+            onPage[p] = MathF.Min(onPage[p], _cap);
+        }
+
+        // A few flat rows past each edge, so a stamp touching the top or bottom is matched at its own row.
+        var gh0 = height + 2 * Edge;
+        var g = new float[sw * gh0];
+        for (var y = 0; y < height; y++)
+        {
+            Array.Copy(onPage, y * lw, g, (Edge + y) * sw + (lo - x0), lw);
         }
 
         var hsw = sw / 2;
-        var hgh = height / 2;
-        var gh = Halve(g, sw, height);
+        var hgh = gh0 / 2;
+        var gh = Halve(g, sw, gh0);
         var coarse = new List<(int Y, int X, float S)>();
         var hint = new Integral(gh, hsw, hgh);
         for (var y = 0; y + _hh <= hgh; y++)
@@ -164,12 +172,12 @@ public sealed class WatermarkFinder
             }
         }
 
-        var gint = new Integral(g, sw, height);
+        var gint = new Integral(g, sw, gh0);
         var tried = new List<int>();
         foreach (var c in coarse.OrderByDescending(c => c.S))
         {
             if (tried.Any(y => Math.Abs(y - c.Y) <= 2)
-                || hits.Any(h => Math.Abs(h.Y - Pad - 2 * c.Y) < _th * 3 / 4))
+                || hits.Any(h => Math.Abs(h.Y + Edge - Pad - 2 * c.Y) < _th * 3 / 4))
             {
                 continue;
             }
@@ -177,7 +185,7 @@ public sealed class WatermarkFinder
             tried.Add(c.Y);
 
             var best = (X: 0, Y: 0, S: float.MinValue);
-            for (var y = Math.Max(0, 2 * c.Y - 3); y <= Math.Min(height - _th, 2 * c.Y + 3); y++)
+            for (var y = Math.Max(0, 2 * c.Y - 3); y <= Math.Min(gh0 - _th, 2 * c.Y + 3); y++)
             {
                 for (var x = 0; x + _tw <= sw; x++)
                 {
@@ -195,8 +203,9 @@ public sealed class WatermarkFinder
             }
 
             var mx = x0 + best.X + Pad;
-            var my = best.Y + Pad;
-            if (hits.Any(h => Math.Abs(h.Y - my) < _th * 3 / 4))
+            var my = best.Y - Edge + Pad;
+            if (my < -Pad || my + MarkSize.Height > height + Pad || mx < -Pad || mx + MarkSize.Width > width + Pad
+                || hits.Any(h => Math.Abs(h.Y - my) < _th * 3 / 4))
             {
                 continue;
             }
@@ -227,7 +236,7 @@ public sealed class WatermarkFinder
     /// <summary>
     /// The physics check's two numbers for the mark box at (<paramref name="mx"/>, <paramref name="my"/>):
     /// how well the page's edges correlate with the edges the stamp adds, and the share of that energy
-    /// undoing the stamp removes. Null without a fitted model or when the box is not wholly on the page.
+    /// undoing the stamp removes, over the part of the box on the page. Null without a fitted model or when too little of the box is on the page.
     /// </summary>
     public (double Correlation, double Drop)? Physics(byte[] rgb, int width, int height, int mx, int my)
     {
@@ -239,8 +248,9 @@ public sealed class WatermarkFinder
         var t = _model;
         var (tmx, tmy, mw, mh) = t.Mark;
         const int m = 4;
-        int bx = mx - m, by = my - m, bw = mw + 2 * m, bh = mh + 2 * m;
-        if (bx < 0 || by < 0 || bx + bw > width || by + bh > height)
+        int bx = Math.Max(0, mx - m), by = Math.Max(0, my - m);
+        int bw = Math.Min(width, mx + mw + m) - bx, bh = Math.Min(height, my + mh + m) - by;
+        if (bw < 16 || bh < 16)
         {
             return null;
         }
@@ -253,7 +263,7 @@ public sealed class WatermarkFinder
         {
             for (var c = 0; c < bw; c++)
             {
-                int tr = tmy - m + r, tc = tmx - m + c;
+                int tr = tmy + by + r - my, tc = tmx + bx + c - mx;
                 if (tr >= 0 && tr < t.Height && tc >= 0 && tc < t.Width)
                 {
                     ay[r * bw + c] = t.AY[tr * t.Width + tc];

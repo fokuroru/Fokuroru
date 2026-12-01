@@ -103,6 +103,8 @@ import {
   useDumpProgress,
   useMetadataSettings,
   useMonitoringSettings,
+  useWatermarkSettings,
+  useSaveWatermarkSettings,
   useOpdsSettings,
   usePendingDevices,
   useAnswerDevice,
@@ -514,6 +516,36 @@ function useLibraryPatch() {
     )
   }
   return { settings, patch }
+}
+
+function WatermarkSection() {
+  const { t } = useLingui()
+  const { data } = useWatermarkSettings()
+  const save = useSaveWatermarkSettings()
+
+  return (
+    <SettingsSection id="watermarks" title={<Trans>Watermarks</Trans>}>
+      <Switch
+        label={t`Remove aggregator watermarks`}
+        description={t`Learns the logo a site stamps on a series' pages and takes it out as pages are served and before they are upscaled. Files on disk stay as they are.`}
+        checked={data?.enabled ?? false}
+        disabled={data == null}
+        onChange={(e) => save.mutate({ enabled: e.currentTarget.checked })}
+      />
+      {data?.enabled && (
+        <Text size="sm" c="dimmed" mt="md">
+          {data.files > 0 ? (
+            <Trans>
+              Found in {formatNumber(data.files)} <Plural value={data.files} one="chapter file" other="chapter files" /> of{' '}
+              {formatNumber(data.series)} <Plural value={data.series} one="series" other="series" /> so far.
+            </Trans>
+          ) : (
+            <Trans>No watermark found yet. Series are searched in the background, newest files first.</Trans>
+          )}
+        </Text>
+      )}
+    </SettingsSection>
+  )
 }
 
 /** What a series starts with when it is added or imported: the specials rule and the incognito rules. */
@@ -3188,6 +3220,7 @@ function useSectionNodes(): Record<string, ReactNode> {
       'library-files': <LibraryFilesSection />,
       upscaling: <UpscalingSection />,
       'page-conversion': <PageConversionSection />,
+      watermarks: <WatermarkSection />,
       'recycle-bin': <RecycleBinSection />,
       naming: <NamingSection />,
       monitoring: <NewSeriesDefaultsSection />,

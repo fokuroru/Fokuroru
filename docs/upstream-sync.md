@@ -30,6 +30,9 @@ Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never
 
 The events hub now refuses other origins (9d5bc0349): a reverse proxy must pass the original `Host`.
 
+### Watermark removal (ported by hand, branch `port/watermarks`)
+From 6803ee77f, e1e8aecb0 and 2dd877232 plus the settings switch (b2036c765). Off by default; files on disk are never written. Not taken: scan progress on the card and Health page (d827cfed2, fd9318a6f), the later memory and speed work (needs upstream's NativeRaster), and the separate upscale cache key per watermark state (e1e8aecb0 UpscaleWorker part).
+
 ### Held back
 - efc014f08 (turns adaptive scrolling on in saved reader prefs): rewrites user settings; upstream's matching default change (b31fa274f) does not apply.
 - e92e22e2d (OPDS folded last page): its tests fail against the fork's progress policy.

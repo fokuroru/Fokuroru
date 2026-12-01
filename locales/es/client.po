@@ -7440,6 +7440,14 @@ msgstr "Formatos"
 msgid "Found"
 msgstr "Encontrado"
 
+#. placeholder {0}: formatNumber(data.files)
+#. placeholder {1}: data.files
+#. placeholder {2}: formatNumber(data.series)
+#. placeholder {3}: data.series
+#: src/pages/SettingsPage.tsx
+msgid "Found in {0} {1, plural, one {chapter file} other {chapter files}} of {2} {3, plural, one {series} other {series}} so far."
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 #, fuzzy
 msgid "Free space"
@@ -8999,6 +9007,10 @@ msgstr "Clasificación"
 #, fuzzy
 msgid "Lean"
 msgstr "Preferencia"
+
+#: src/pages/SettingsPage.tsx
+msgid "Learns the logo a site stamps on a series' pages and takes it out as pages are served and before they are upscaled. Files on disk stay as they are."
+msgstr ""
 
 #: src/pages/discover/TasteTab.tsx
 #, fuzzy
@@ -10995,6 +11007,10 @@ msgstr ""
 
 #: src/api/upgrades.ts
 msgid "No volume or chapter range in the title"
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
+msgid "No watermark found yet. Series are searched in the background, newest files first."
 msgstr ""
 
 #: src/components/reader/TapZoneEditor.tsx
@@ -13549,6 +13565,10 @@ msgstr ""
 #, fuzzy
 msgid "Remove {removingSourceName}?"
 msgstr "¿Eliminar {removingSourceName}?"
+
+#: src/pages/SettingsPage.tsx
+msgid "Remove aggregator watermarks"
+msgstr ""
 
 #: src/components/SourceMappingsSection.tsx
 #, fuzzy
@@ -18625,6 +18645,16 @@ msgstr "Los capítulos vistos no cuentan en tus estadísticas de lectura. Si tie
 #, fuzzy
 msgid "Watching"
 msgstr "Viendo"
+
+#. Search terms for the settings command palette, not prose. Translate each term as the word someone would actually type in this language, keep them comma-separated, and add or drop terms freely: the list does not have to match English item for item.
+#: src/pages/settings/registry.ts
+msgid "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove watermark"
+msgstr ""
+
+#: src/pages/settings/registry.ts
+#: src/pages/SettingsPage.tsx
+msgid "Watermarks"
+msgstr ""
 
 #: src/pages/settings/SuwayomiCards.tsx
 msgid "Web address for browsers"

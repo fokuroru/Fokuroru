@@ -6344,6 +6344,14 @@ msgstr "Formats"
 msgid "Found"
 msgstr "Found"
 
+#. placeholder {0}: formatNumber(data.files)
+#. placeholder {1}: data.files
+#. placeholder {2}: formatNumber(data.series)
+#. placeholder {3}: data.series
+#: src/pages/SettingsPage.tsx
+msgid "Found in {0} {1, plural, one {chapter file} other {chapter files}} of {2} {3, plural, one {series} other {series}} so far."
+msgstr "Found in {0} {1, plural, one {chapter file} other {chapter files}} of {2} {3, plural, one {series} other {series}} so far."
+
 #: src/pages/SettingsPage.tsx
 msgid "Free space"
 msgstr "Free space"
@@ -7671,6 +7679,10 @@ msgstr "Leaderboard"
 #: src/pages/stats/sections/TasteSection.tsx
 msgid "Lean"
 msgstr "Lean"
+
+#: src/pages/SettingsPage.tsx
+msgid "Learns the logo a site stamps on a series' pages and takes it out as pages are served and before they are upscaled. Files on disk stay as they are."
+msgstr "Learns the logo a site stamps on a series' pages and takes it out as pages are served and before they are upscaled. Files on disk stay as they are."
 
 #: src/pages/discover/TasteTab.tsx
 msgid "least like anything else you read"
@@ -9370,6 +9382,10 @@ msgstr "No volume found for it"
 #: src/api/upgrades.ts
 msgid "No volume or chapter range in the title"
 msgstr "No volume or chapter range in the title"
+
+#: src/pages/SettingsPage.tsx
+msgid "No watermark found yet. Series are searched in the background, newest files first."
+msgstr "No watermark found yet. Series are searched in the background, newest files first."
 
 #: src/components/reader/TapZoneEditor.tsx
 msgid "No zones, so a tap anywhere shows or hides the menu."
@@ -11561,6 +11577,10 @@ msgstr "Remove {label} from this device"
 #: src/components/SourceMappingsSection.tsx
 msgid "Remove {removingSourceName}?"
 msgstr "Remove {removingSourceName}?"
+
+#: src/pages/SettingsPage.tsx
+msgid "Remove aggregator watermarks"
+msgstr "Remove aggregator watermarks"
 
 #: src/components/SourceMappingsSection.tsx
 msgid "Remove and clean up"
@@ -15910,6 +15930,16 @@ msgstr "Watched chapters don't count toward your reading stats. If you have a co
 #: src/pages/discover/AnimeSignalsSection.tsx
 msgid "Watching"
 msgstr "Watching"
+
+#. Search terms for the settings command palette, not prose. Translate each term as the word someone would actually type in this language, keep them comma-separated, and add or drop terms freely: the list does not have to match English item for item.
+#: src/pages/settings/registry.ts
+msgid "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove watermark"
+msgstr "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove watermark"
+
+#: src/pages/settings/registry.ts
+#: src/pages/SettingsPage.tsx
+msgid "Watermarks"
+msgstr "Watermarks"
 
 #: src/pages/settings/SuwayomiCards.tsx
 msgid "Web address for browsers"

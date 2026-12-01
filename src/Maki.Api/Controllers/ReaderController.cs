@@ -339,7 +339,7 @@ public class ReaderController(
         }
 
         SetPageCacheControl(slice);
-        if (watermarks?.Applies(slice.ChapterFileId, slice.ArchiveSize, absIndex) == true)
+        if (watermarks?.Current(slice.ChapterFileId, slice.ArchiveSize) is { } marks && marks.Pages.ContainsKey(absIndex))
         {
             byte[] original;
             await using (stream)
@@ -349,9 +349,9 @@ public class ReaderController(
                 original = buffer.ToArray();
             }
 
-            if (await watermarks.CleanAsync(slice.ChapterFileId, slice.ArchiveSize, absIndex, original, ct) is { } clean)
+            if (await watermarks.CleanAsync(marks, slice.ChapterFileId, absIndex, original, ct) is { } clean)
             {
-                return File(clean, "image/webp", lastModified: null, entityTag: etag);
+                return File(clean.Bytes, clean.ContentType, lastModified: null, entityTag: etag);
             }
 
             // Not cleaned after all, so this is not the page the ETag names; never let it be kept.

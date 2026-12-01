@@ -63,6 +63,20 @@ public static class ImageCodec
         return Header(image, bytes);
     }
 
+    /// <summary>Whether the header reads as grey or colour with no alpha channel; false when it cannot be read.</summary>
+    public static bool IsOpaque(byte[] bytes)
+    {
+        try
+        {
+            using var image = VipsImage.NewFromBuffer(bytes, access: Enums.Access.Sequential);
+            return image.Bands is 1 or 3;
+        }
+        catch (VipsException)
+        {
+            return false;
+        }
+    }
+
     /// <inheritdoc cref="Identify(byte[])"/>
     public static ImageHeader Identify(ReadOnlySpan<byte> bytes) => Identify(bytes.ToArray());
 
