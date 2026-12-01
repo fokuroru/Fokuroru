@@ -11,21 +11,21 @@ import { isSpreadShape, isStripShape } from './pageShape'
  * anyway.
  */
 export function usePageAspects(urls: string[]) {
-  const [wide, setWide] = useState<Record<number, boolean>>({})
+  const [sizes, setSizes] = useState<Record<number, [number, number]>>({})
   const [strip, setStrip] = useState<Record<number, boolean>>({})
   // Width over height of the tallest single page seen, the shape short pages are evened out to.
   const [sheetAspect, setSheetAspect] = useState<number | null>(null)
 
   useEffect(() => {
-    setWide({})
+    setSizes({})
     setStrip({})
     setSheetAspect(null)
   }, [urls])
 
   const measure = useCallback((index: number, image: HTMLImageElement) => {
     if (!image.naturalWidth || !image.naturalHeight) return
-    const isWide = isSpreadShape(image.naturalWidth, image.naturalHeight)
-    setWide((current) => (current[index] === isWide ? current : { ...current, [index]: isWide }))
+    const { naturalWidth: w, naturalHeight: h } = image
+    setSizes((current) => (current[index]?.[0] === w && current[index]?.[1] === h ? current : { ...current, [index]: [w, h] }))
     const isStrip = isStripShape(image.naturalWidth, image.naturalHeight)
     setStrip((current) => (current[index] === isStrip ? current : { ...current, [index]: isStrip }))
     const aspect = image.naturalWidth / image.naturalHeight
@@ -34,6 +34,18 @@ export function usePageAspects(urls: string[]) {
       setSheetAspect((current) => (current === null || aspect < current ? aspect : current))
     }
   }, [])
+
+  const wide = useMemo(() => {
+    const shaped = Object.entries(sizes).filter(([, [w, h]]) => isSpreadShape(w, h))
+    // Slices of one long strip share a width but differ in height; printed spreads share both.
+    const byWidth = new Map<number, number[]>()
+    for (const [, [w, h]] of shaped) byWidth.set(w, [...(byWidth.get(w) ?? []), h])
+    const sliced = (w: number) => {
+      const hs = byWidth.get(w) ?? []
+      return hs.length >= 4 && new Set(hs).size >= 2
+    }
+    return Object.fromEntries(Object.entries(sizes).map(([i, [w, h]]) => [i, isSpreadShape(w, h) && !sliced(w)]))
+  }, [sizes])
 
   return { wide, strip, measure, sheetAspect }
 }
