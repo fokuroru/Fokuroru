@@ -817,6 +817,7 @@ export class PageCurl {
       const natural = image.naturalWidth / image.naturalHeight
       // A two-page spread covers two sheets.
       const shaped = sheet === null ? null : natural <= 1 ? sheet : sheet * 2
+      const mode = natural > 1 && fill === 'stretch' ? 'pad' : fill
       const aspect = shaped ?? natural
       // At the size it is shown; the sheet sets the shape (a short page comes out taller).
       const height = Math.max(1, Math.round(Math.min(target ?? image.naturalHeight, limit, limit / aspect)))
@@ -827,7 +828,7 @@ export class PageCurl {
       if (!draw) return null
       draw.imageSmoothingQuality = 'high'
       const paper = paperTone(image)
-      if (shaped !== null && fill === 'pad') {
+      if (shaped !== null && mode === 'pad') {
         // Kept whole and centred; the sheet's spare edges are the page's own paper.
         draw.fillStyle = toneColour(paper)
         draw.fillRect(0, 0, copy.width, copy.height)
@@ -835,7 +836,7 @@ export class PageCurl {
         const w = image.naturalWidth * fit
         const h = image.naturalHeight * fit
         draw.drawImage(image, (copy.width - w) / 2, (copy.height - h) / 2, w, h)
-      } else if (shaped !== null && fill === 'enlarge') {
+      } else if (shaped !== null && mode === 'enlarge') {
         const cover = Math.max(copy.width / image.naturalWidth, copy.height / image.naturalHeight)
         const w = image.naturalWidth * cover
         const h = image.naturalHeight * cover

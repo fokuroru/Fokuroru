@@ -4,6 +4,9 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.10 (89)
+- Two-page spreads are never stretched: with Even pages on Stretch they keep their own shape, padded with their paper colour, instead of being squeezed to two page widths.
+
 ## 0.6.9 (88)
 - Wide pages in a chapter of split print pages show as two-page spreads again instead of being stretched into one page: joined halves count as one portrait page when deciding whether a chapter is landscape.
 

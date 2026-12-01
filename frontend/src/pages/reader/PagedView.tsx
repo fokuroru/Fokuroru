@@ -78,6 +78,11 @@ interface Sheet {
 
 const OBJECT_FIT: Record<SheetFill, React.CSSProperties['objectFit']> = { stretch: 'fill', enlarge: 'cover', pad: 'contain' }
 
+/** A two-page spread is never stretched out of its own shape; it is padded instead. */
+export function spreadFill(fill: SheetFill, wide: boolean): SheetFill {
+  return wide && fill === 'stretch' ? 'pad' : fill
+}
+
 // Each page's paper colour by address, read once.
 const PAPER = new Map<string, string>()
 function paperColour(src: string, image: HTMLImageElement): string {
@@ -321,10 +326,11 @@ function PagedPage({
   // it keeps its own shape and the spare edges are its own paper, as the drawn turn pads it.
   // Read once a page is up and kept, so the page facing it later has its paper colour at once.
   const paper = useMemo(() => (ready ? paperColour(src, image) : undefined), [ready, image, src])
-  const padPaper = sheet?.fill === 'pad' ? paper : undefined
+  const fill = sheet ? spreadFill(sheet.fill, wide) : undefined
+  const padPaper = fill === 'pad' ? paper : undefined
   const evened: React.CSSProperties | undefined =
-    sheet && natural
-      ? { aspectRatio: String(wide ? sheet.aspect * 2 : sheet.aspect), objectFit: OBJECT_FIT[sheet.fill], backgroundColor: padPaper }
+    sheet && natural && fill
+      ? { aspectRatio: String(wide ? sheet.aspect * 2 : sheet.aspect), objectFit: OBJECT_FIT[fill], backgroundColor: padPaper }
       : undefined
   return (
     <>
@@ -1086,10 +1092,10 @@ export default function PagedView({
                   // Half of a two-page spread shows by drawing the whole image twice as wide.
                   width: facing.part === 'whole' ? '100%' : '200%',
                   left: facing.part === 'right' ? '-100%' : 0,
-                  objectFit: sheet ? OBJECT_FIT[sheet.fill] : 'contain',
+                  objectFit: sheet ? OBJECT_FIT[spreadFill(sheet.fill, facing.part !== 'whole')] : 'contain',
                   // Against the spine, as the turned page lands; a mirrored face swaps the sides. A padded
                   // page sits centred on its sheet, as the real one does.
-                  objectPosition: sheet?.fill === 'pad' ? 'center' : facingRight !== facing.mirrored ? 'left center' : 'right center',
+                  objectPosition: sheet && spreadFill(sheet.fill, facing.part !== 'whole') === 'pad' ? 'center' : facingRight !== facing.mirrored ? 'left center' : 'right center',
                 }}
                 draggable={false}
               />}
