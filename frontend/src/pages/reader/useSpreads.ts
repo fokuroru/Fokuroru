@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { bookSpreads } from './bookLayout'
 import { isPagePair, isSpreadShape, isStripShape } from './pageShape'
+import { isStitched } from './stitchPages'
 
 /**
  * Page aspect ratios, measured in the browser as images load.
@@ -21,7 +22,8 @@ export function usePageAspects(urls: string[]) {
   }, [urls])
 
   const measure = useCallback((index: number, image: HTMLImageElement) => {
-    if (!image.naturalWidth || !image.naturalHeight) return
+    // A stitched copy is not the page's own size; measuring it would undo the join that made it.
+    if (!image.naturalWidth || !image.naturalHeight || isStitched(image.src)) return
     const { naturalWidth: w, naturalHeight: h } = image
     setSizes((current) => (current[index]?.[0] === w && current[index]?.[1] === h ? current : { ...current, [index]: [w, h] }))
     const aspect = image.naturalWidth / image.naturalHeight

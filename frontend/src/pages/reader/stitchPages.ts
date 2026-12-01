@@ -9,6 +9,12 @@ function load(src: string): Promise<HTMLImageElement> {
   })
 }
 
+const stitchedUrls = new Set<string>()
+
+export function isStitched(url: string): boolean {
+  return stitchedUrls.has(url)
+}
+
 async function stitch(sources: string[]): Promise<string> {
   const images = await Promise.all(sources.map(load))
   const width = images[0]!.naturalWidth
@@ -25,7 +31,9 @@ async function stitch(sources: string[]): Promise<string> {
   })
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.95))
   if (!blob) throw new Error('stitch failed')
-  return URL.createObjectURL(blob)
+  const url = URL.createObjectURL(blob)
+  stitchedUrls.add(url)
+  return url
 }
 
 /**
