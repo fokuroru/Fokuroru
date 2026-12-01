@@ -25,23 +25,25 @@ export function usePageAspects(urls: string[]) {
     setSizes((current) => (current[index]?.[0] === w && current[index]?.[1] === h ? current : { ...current, [index]: [w, h] }))
   }, [])
 
+  const strip = useMemo(() => joinsPrevious(sizes), [sizes])
   const wide = useMemo(() => {
-    const shaped = Object.entries(sizes).filter(([, [w, h]]) => isSpreadShape(w, h))
+    // A joined page counts once, as the portrait page it is; its pieces are never spreads.
+    const pages = Object.entries(sizes).filter(([i]) => !strip[Number(i)])
+    const whole = pages.filter(([i]) => !strip[Number(i) + 1])
+    const shaped = whole.filter(([, [w, h]]) => isSpreadShape(w, h))
     // Slices of one long strip share a width but differ in height; printed spreads share both.
     const byWidth = new Map<number, number[]>()
     for (const [, [w, h]] of shaped) byWidth.set(w, [...(byWidth.get(w) ?? []), h])
     // A wide page is a spread only while wide pages are the exception; a chapter of mostly wide
     // pages is landscape, not a run of spreads.
-    const mostlyWide = shaped.length * 2 >= Object.keys(sizes).length
+    const mostlyWide = shaped.length * 2 >= pages.length
     const sliced = (w: number) => {
       if (mostlyWide) return true
       const hs = byWidth.get(w) ?? []
       return new Set(hs).size >= 2
     }
-    return Object.fromEntries(Object.entries(sizes).map(([i, [w, h]]) => [i, isSpreadShape(w, h) && !sliced(w)]))
-  }, [sizes])
-
-  const strip = useMemo(() => joinsPrevious(sizes), [sizes])
+    return Object.fromEntries(whole.map(([i, [w, h]]) => [i, isSpreadShape(w, h) && !sliced(w)]))
+  }, [sizes, strip])
   // Width over height of the tallest single page seen, the shape short pages are evened out to.
   const sheetAspect = useMemo(() => tallestSheet(sizes, strip), [sizes, strip])
 
