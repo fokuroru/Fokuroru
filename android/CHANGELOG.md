@@ -4,6 +4,9 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.6 (85)
+- Split print pages also join when a chapter is opened partway through: the reader reads every page's size first so the halves pair from the right one.
+
 ## 0.6.5 (84)
 - A print page a source cut into two landscape halves (one width, heights that stack into a page) is joined back into one page, in any paged mode. Such chapters no longer open as a webtoon.
 
