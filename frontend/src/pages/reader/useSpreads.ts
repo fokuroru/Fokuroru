@@ -114,6 +114,7 @@ function runStart(sizes: Record<number, [number, number]>, last: number, width: 
 /** The narrowest page shape in the chapter, measuring joined pages as joined, not as their pieces. */
 export function tallestSheet(sizes: Record<number, [number, number]>, joins: Record<number, boolean>): number | null {
   let best: number | null = null
+  const counts = new Map<number, number>()
   for (const key of Object.keys(sizes)) {
     const i = Number(key)
     if (joins[i]) continue
@@ -122,8 +123,14 @@ export function tallestSheet(sizes: Record<number, [number, number]>, joins: Rec
     for (let next = i + 1; joins[next] && sizes[next]; next++) height += (sizes[next]![1] * w) / sizes[next]![0]
     const aspect = w / height
     // Webtoon slices are far taller than any page; evening a chapter out to one would squash it.
-    if (aspect >= MIN_SHEET_ASPECT && aspect <= 1 && (best === null || aspect < best)) best = aspect
+    if (aspect < MIN_SHEET_ASPECT || aspect > 1) continue
+    if (best === null || aspect < best) best = aspect
+    counts.set(aspect, (counts.get(aspect) ?? 0) + 1)
   }
+  // When most pages share one shape, that is the sheet: one odd narrow page (a credits page with a
+  // strip joined under it) must not squash every other page to its shape.
+  const total = [...counts.values()].reduce((a, b) => a + b, 0)
+  for (const [aspect, n] of counts) if (n * 2 > total) return aspect
   return best
 }
 
