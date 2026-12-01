@@ -13,12 +13,9 @@ import { isStitched } from './stitchPages'
  */
 export function usePageAspects(urls: string[]) {
   const [sizes, setSizes] = useState<Record<number, [number, number]>>({})
-  // Width over height of the tallest single page seen, the shape short pages are evened out to.
-  const [sheetAspect, setSheetAspect] = useState<number | null>(null)
 
   useEffect(() => {
     setSizes({})
-    setSheetAspect(null)
   }, [urls])
 
   const measure = useCallback((index: number, image: HTMLImageElement) => {
@@ -26,11 +23,6 @@ export function usePageAspects(urls: string[]) {
     if (!image.naturalWidth || !image.naturalHeight || isStitched(image.src)) return
     const { naturalWidth: w, naturalHeight: h } = image
     setSizes((current) => (current[index]?.[0] === w && current[index]?.[1] === h ? current : { ...current, [index]: [w, h] }))
-    const aspect = image.naturalWidth / image.naturalHeight
-    // Webtoon slices are far taller than any page; evening a chapter out to one would squash it.
-    if (aspect >= MIN_SHEET_ASPECT && aspect <= 1) {
-      setSheetAspect((current) => (current === null || aspect < current ? aspect : current))
-    }
   }, [])
 
   const wide = useMemo(() => {
@@ -50,6 +42,8 @@ export function usePageAspects(urls: string[]) {
   }, [sizes])
 
   const strip = useMemo(() => joinsPrevious(sizes), [sizes])
+  // Width over height of the tallest single page seen, the shape short pages are evened out to.
+  const sheetAspect = useMemo(() => tallestSheet(sizes, strip), [sizes, strip])
 
   // Halves pair from the start of their run, so once a chapter shows any, size every page.
   const hasHalves = useMemo(
@@ -111,6 +105,22 @@ function runStart(sizes: Record<number, [number, number]>, last: number, width: 
     i--
   }
   return i
+}
+
+/** The narrowest page shape in the chapter, measuring joined pages as joined, not as their pieces. */
+export function tallestSheet(sizes: Record<number, [number, number]>, joins: Record<number, boolean>): number | null {
+  let best: number | null = null
+  for (const key of Object.keys(sizes)) {
+    const i = Number(key)
+    if (joins[i]) continue
+    const [w, h] = sizes[i]!
+    let height = h
+    for (let next = i + 1; joins[next] && sizes[next]; next++) height += (sizes[next]![1] * w) / sizes[next]![0]
+    const aspect = w / height
+    // Webtoon slices are far taller than any page; evening a chapter out to one would squash it.
+    if (aspect >= MIN_SHEET_ASPECT && aspect <= 1 && (best === null || aspect < best)) best = aspect
+  }
+  return best
 }
 
 export type Spread = number[]
