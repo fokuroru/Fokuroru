@@ -163,6 +163,18 @@ const PROBE_DEADLINE_MS = 2500
 const guesses = new Map<string, boolean>()
 
 /**
+ * Landscape pages of one width whose heights keep changing: a tall page cut into slices, which
+ * only reads right stacked back together. A real spread run repeats one size.
+ */
+function isSliceRun(images: HTMLImageElement[]): boolean {
+  const byWidth = new Map<number, number[]>()
+  for (const { naturalWidth: w, naturalHeight: h } of images) {
+    if (isSpreadShape(w, h)) byWidth.set(w, [...(byWidth.get(w) ?? []), h])
+  }
+  return [...byWidth.values()].some((heights) => heights.length >= 3 && Math.max(...heights) / Math.min(...heights) > 1.05)
+}
+
+/**
  * Whether a chapter looks like a webtoon: most of a few sampled pages are very tall. Reads only the
  * image headers of pages the reader is about to load anyway, starting at `from`.
  */
@@ -193,7 +205,7 @@ export function probeWebtoon(urls: string[], from: number, signal: AbortSignal):
       const late = Date.now() - startedAt >= PROBE_DEADLINE_MS
       if (!settled && !late) return
       const tall = sized.filter((image) => image.naturalHeight / image.naturalWidth >= TALL_RATIO).length
-      finish(sized.length > 0 && tall * 2 > sized.length, settled)
+      finish(sized.length > 0 && (tall * 2 > sized.length || isSliceRun(sized)), settled)
     }
     const abort = () => finish(false, false)
     signal.addEventListener('abort', abort)

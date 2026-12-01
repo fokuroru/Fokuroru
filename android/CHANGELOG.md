@@ -4,6 +4,9 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.4 (83)
+- A chapter cut into landscape slices of one width and changing heights is detected as a webtoon and opens in continuous mode, so the slices read as one tall page instead of pairs.
+
 ## 0.6.3 (82)
 - A chapter made mostly of landscape pages is read as landscape pages, not as double-page spreads, and the split and rotate options only apply to real spreads.
 
