@@ -4,6 +4,9 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.2 (81)
+- Long-strip slices are now recognised as soon as two neighbouring pages are loaded, so chapters like that no longer open split into halves.
+
 ## 0.6.1 (80)
 - Chapters cut from a long strip into same-width landscape slices are no longer shown as double-page spreads.
 

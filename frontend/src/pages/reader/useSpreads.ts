@@ -42,7 +42,7 @@ export function usePageAspects(urls: string[]) {
     for (const [, [w, h]] of shaped) byWidth.set(w, [...(byWidth.get(w) ?? []), h])
     const sliced = (w: number) => {
       const hs = byWidth.get(w) ?? []
-      return hs.length >= 4 && new Set(hs).size >= 2
+      return new Set(hs).size >= 2
     }
     return Object.fromEntries(Object.entries(sizes).map(([i, [w, h]]) => [i, isSpreadShape(w, h) && !sliced(w)]))
   }, [sizes])
