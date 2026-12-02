@@ -935,7 +935,14 @@ export class PageCurl {
         const to = forward ? context.next : context.previous
         this.stop()
         const turn = to ? this.plan(context.current, to, forward) : null
-        if (!turn) return
+        if (!turn) {
+          // Nothing to curl to (chapter edge): the swipe still turns, to the end screen or the next chapter.
+          if (!to) {
+            this.suppressClickUntil = performance.now() + 400
+            this.onTurn(forward)
+          }
+          return
+        }
         pointer.started = true
         this.pointer = pointer
         this.suppressClickUntil = Number.MAX_SAFE_INTEGER

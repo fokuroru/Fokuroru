@@ -44,7 +44,6 @@ import { actionAt, layoutFor } from '../../lib/tapZones'
 const WARM_NEXT_WITHIN = 3
 const ZOOM_STEP = 0.25
 const ZOOM_MAX = 4
-const JOIN_WAIT_MS = 6000
 const CHROME_HIDE_MS = 4000
 const CHAPTER_ADVANCE_COOLDOWN_MS = 800
 
@@ -170,7 +169,7 @@ export default function ReaderPage() {
   const vertical = navigatesVertically(prefs)
 
   const thumbs = usePageUrls(chapterId, stripOpen ? pageCount : 0, manifest?.pageVersion, true)
-  const { wide, strip, measure: measureAspect, sheetAspect, settled } = usePageAspects(urls, prefs.mode !== 'vertical')
+  const { wide, strip, measure: measureAspect, sheetAspect } = usePageAspects(urls, prefs.mode !== 'vertical')
   // Inside-cover blanks and the back cover use separate resources, without moving archive indexes.
   const bookEnd = useBookEnd(prefs.mode !== 'vertical', manifest?.seriesId, manifest?.seriesCoverUrl, pageCount, sheetAspect, urls)
   const bookUrls = useMemo(
@@ -192,19 +191,6 @@ export default function ReaderPage() {
   const drawnSpreads = useMemo(() => spreads.map(drawn), [spreads, drawn])
   const spreadIndex = useMemo(() => spreadIndexOf(spreads, page), [spreads, page])
   const drawnSpread = useMemo(() => drawn(spreads[spreadIndex] ?? [0]), [drawn, spreads, spreadIndex])
-  // A page is never shown as a loose half: hold the book until the chapter's sizes are read and the
-  // pages on screen are joined. A join that never finishes lets go after a while.
-  const [joinTimedOut, setJoinTimedOut] = useState(false)
-  useEffect(() => {
-    setJoinTimedOut(false)
-    const timer = setTimeout(() => setJoinTimedOut(true), JOIN_WAIT_MS)
-    return () => clearTimeout(timer)
-  }, [urls])
-  const leaders = useMemo(() => new Set(groups.map((group) => group[0]!)), [groups])
-  const holdBook =
-    prefs.mode !== 'vertical' &&
-    !joinTimedOut &&
-    (!settled || drawnSpread.some((index) => leaders.has(index) && pagedUrls[index] === bookUrls[index]))
   // `page` is a spread's first index; the position on record is the furthest page on screen.
   const shownTo = useMemo(() => Math.max(...(spreads[spreadIndex] ?? [page]).map((index) => contentPage(index, pageCount))), [spreads, spreadIndex, page, pageCount])
   const splitting = prefs.mode === 'paged' && prefs.splitWide === 'split'
@@ -918,7 +904,7 @@ export default function ReaderPage() {
               onEnhanceRange={onEnhanceRange}
             />
           ) : (
-            holdBook ? null : <PagedView
+            <PagedView
               urls={pagedUrls}
               spread={drawnSpread}
               fit={prefs.fit}

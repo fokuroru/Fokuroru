@@ -525,7 +525,8 @@ class MainActivity : AppCompatActivity() {
 
     /** A series page needs the server; offline, the saved chapters of that series open instead. */
     private fun openSavedSeries(url: String): Boolean {
-        if (!offline.knownUnreachable()) return false
+        // Only when surely offline: a recent failed request is no reason to hijack a link the person tapped.
+        if (!prefs.offlineMode && offline.isOnline()) return false
         val uri = Uri.parse(url)
         if (uri.host != Uri.parse(prefs.serverUrl ?: return false).host) return false
         val id = Regex("^/series/(\\d+)/?$").matchEntire(uri.path ?: return false)?.groupValues?.get(1)?.toIntOrNull() ?: return false
