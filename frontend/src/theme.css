@@ -3471,6 +3471,8 @@ svg.setup-rail-wordmark {
      and wrong again when it lost the tab row. */
   flex: 1;
   min-height: 0;
+  /* The sideways glide on a hop would otherwise show a horizontal scrollbar for its duration. */
+  overflow-x: clip;
   overflow-y: auto;
   padding: var(--mantine-spacing-lg) clamp(20px, 2.6vw, 36px) var(--mantine-spacing-xl);
 }
