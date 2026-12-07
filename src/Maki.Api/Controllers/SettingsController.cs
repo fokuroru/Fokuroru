@@ -485,7 +485,7 @@ public class SettingsController(
     private async Task<(string Prefix, string FeedUrl)> MintOpdsKeyAsync(CancellationToken ct)
     {
         var now = TimeProvider.System.GetUtcNow().UtcDateTime;
-        var secret = ApiKeyCrypto.Generate();
+        var secret = ApiKeyCrypto.GenerateTypeable();
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -500,7 +500,7 @@ public class SettingsController(
             UserId = currentUser.UserId,
             Name = "OPDS feed",
             KeyHash = ApiKeyCrypto.Hash(secret),
-            Prefix = ApiKeyCrypto.Prefix(secret),
+            Prefix = ApiKeyCrypto.Prefix(secret, 4),
             Scope = UserApiKeyScope.Opds,
             CreatedAt = now
         });
@@ -509,7 +509,7 @@ public class SettingsController(
 
         // Root-relative on purpose. Building an absolute URL from Request.Scheme/Host hands out an
         // http:// link through any TLS-terminating proxy that doesn't rewrite it.
-        return (ApiKeyCrypto.Prefix(secret), $"/api/v1/opds/{secret}");
+        return (ApiKeyCrypto.Prefix(secret, 4), $"/api/v1/opds/{secret}");
     }
 
     /// <summary>

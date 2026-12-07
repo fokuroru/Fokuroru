@@ -37,7 +37,14 @@ public record LatestChapterItem(
     int SeriesId, string SeriesTitle, int ChapterId, string Chapter, decimal? Number, int? Volume,
     string Language, DateTime AddedAt, int NewChapters, string? Cover);
 
+public record DeviceChapter(int ChapterId, string Chapter, bool Read);
+
+public record DeviceSeries(int SeriesId, string Title, IReadOnlyList<DeviceChapter> Chapters);
+
 public record LatestChaptersFeed(DateTime GeneratedAt, int Count, IReadOnlyList<LatestChapterItem> Items);
+
+/// <summary>The series most recently let out of the chapter bank. <c>Cover</c> is relative, as on <see cref="LatestChapterItem"/>.</summary>
+public record LatestBankedFeed(int SeriesId, string SeriesTitle, DateTime ReleasedAt, string? Cover);
 
 /// <summary>
 /// What the server holds, for dashboards. <c>Chapters</c> counts chapters that have a file, the same
@@ -411,6 +418,32 @@ public class OpdsCatalogService(
         return new LatestChaptersFeed(DateTime.UtcNow, items.Count, items);
     }
 
+    /// <summary>The series whose banked chapters were released last, or null when none has been. Global filters apply.</summary>
+    public async Task<LatestBankedFeed?> LatestBankedAsync(OpdsContext ctx, CancellationToken ct)
+    {
+        var latest = await db.Chapters
+            .AsNoTracking()
+            .Where(c => c.BankReleasedAt != null)
+            .OrderByDescending(c => c.BankReleasedAt)
+            .Select(c => new { c.SeriesId, ReleasedAt = c.BankReleasedAt!.Value })
+            .FirstOrDefaultAsync(ct);
+        if (latest is null)
+        {
+            return null;
+        }
+
+        var series = await db.Series
+            .AsNoTracking()
+            .Where(s => s.Id == latest.SeriesId)
+            .Select(s => new { s.Id, s.Title, s.CoverPath })
+            .FirstOrDefaultAsync(ct);
+        return series is null
+            ? null
+            : new LatestBankedFeed(
+                series.Id, series.Title, DateTime.SpecifyKind(latest.ReleasedAt, DateTimeKind.Utc),
+                series.CoverPath is null ? null : ctx.Cover(series.Id));
+    }
+
     /// <summary>
     /// Library totals as JSON. Runs with the global filters on, so a token whose owner holds only some
     /// root folders gets the numbers for those folders and nothing else.
@@ -436,20 +469,7 @@ public class OpdsCatalogService(
     /// </summary>
     public async Task<OpdsFeed> OnDeckFeedAsync(OpdsContext ctx, CancellationToken ct)
     {
-        var recent = await db.ChapterProgress
-            .AsNoTracking()
-            .OwnedByScopeUser(db)
-            .OrderByDescending(p => p.UpdatedAt)
-            .Take(RecentProgressScan)
-            .Select(p => new { p.SeriesId, p.UpdatedAt })
-            .ToListAsync(ct);
-
-        var seriesOrder = recent
-            .GroupBy(p => p.SeriesId)
-            .Select(g => new { SeriesId = g.Key, Last = g.Max(p => p.UpdatedAt) })
-            .OrderByDescending(x => x.Last)
-            .Take(ShelfSize)
-            .ToList();
+        var seriesOrder = await RecentSeriesAsync(ct);
 
         var next = await continueReading.NextForAsync(seriesOrder.Select(x => x.SeriesId).ToList(), ct);
         var chapterIds = seriesOrder
@@ -470,6 +490,59 @@ public class OpdsCatalogService(
         var ordered = chapterIds.Select(byId.GetValueOrDefault).OfType<ChapterRow>().ToList();
 
         return await ShelfAsync(ctx, "on-deck", localizer.Get("opds.onDeck.title"), ordered, ct);
+    }
+
+    private async Task<List<(int SeriesId, DateTime Last)>> RecentSeriesAsync(CancellationToken ct)
+    {
+        var recent = await db.ChapterProgress
+            .AsNoTracking()
+            .OwnedByScopeUser(db)
+            .OrderByDescending(p => p.UpdatedAt)
+            .Take(RecentProgressScan)
+            .Select(p => new { p.SeriesId, p.UpdatedAt })
+            .ToListAsync(ct);
+
+        return recent
+            .GroupBy(p => p.SeriesId)
+            .Select(g => (SeriesId: g.Key, Last: g.Max(p => p.UpdatedAt)))
+            .OrderByDescending(x => x.Last)
+            .Take(ShelfSize)
+            .ToList();
+    }
+
+    /// <summary>The series being read with their downloaded chapters in reading order and a read flag, for a device that fetches ahead.</summary>
+    public async Task<IReadOnlyList<DeviceSeries>> DeviceShelfAsync(CancellationToken ct)
+    {
+        var recent = await RecentSeriesAsync(ct);
+        var ids = recent.Select(r => r.SeriesId).ToList();
+
+        var titles = await db.Series.AsNoTracking()
+            .Where(s => ids.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Title, ct);
+
+        var done = (await db.ChapterProgress.AsNoTracking().OwnedByScopeUser(db)
+                .Where(p => ids.Contains(p.SeriesId) && p.Completed && p.UnreadAt == null)
+                .Select(p => p.ChapterId)
+                .ToListAsync(ct))
+            .ToHashSet();
+
+        var rows = await db.Chapters.AsNoTracking()
+            .Where(c => ids.Contains(c.SeriesId) && c.ChapterFileId != null)
+            .Select(c => new ChapterRow(
+                c.Id, c.SeriesId, c.Number, c.Volume, c.Title, c.IsOneShot, c.Language,
+                c.ChapterFile!.DateAdded))
+            .ToListAsync(ct);
+
+        var bySeries = rows.GroupBy(r => r.SeriesId).ToDictionary(g => g.Key, g => g.ToList());
+        return recent
+            .Where(r => titles.ContainsKey(r.SeriesId))
+            .Select(r => new DeviceSeries(
+                r.SeriesId, titles[r.SeriesId],
+                ChapterOrder.Sort(bySeries.GetValueOrDefault(r.SeriesId) ?? [], c => c.Number, c => c.Volume, c => c.Id)
+                    .Select(c => new DeviceChapter(
+                        c.Id, ChapterLabel.For(c.Number, c.Volume, c.Title, c.IsOneShot), done.Contains(c.Id)))
+                    .ToList()))
+            .ToList();
     }
 
     private async Task<OpdsFeed> ShelfAsync(

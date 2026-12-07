@@ -193,6 +193,16 @@ public class AuthorizationTests
     }
 
     [Fact]
+    public void TypeableKeysAreTwelveUnambiguousLowercaseLetters()
+    {
+        var key = ApiKeyCrypto.GenerateTypeable();
+
+        Assert.Equal(12, key.Length);
+        Assert.All(key, c => Assert.True(c is >= 'a' and <= 'z' && c is not ('i' or 'l' or 'o')));
+        Assert.NotEqual(key, ApiKeyCrypto.GenerateTypeable());
+    }
+
+    [Fact]
     public void HashingIsStableAndDoesNotRevealTheKey()
     {
         var key = ApiKeyCrypto.Generate();

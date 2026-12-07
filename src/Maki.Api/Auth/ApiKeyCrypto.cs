@@ -16,6 +16,19 @@ public static class ApiKeyCrypto
     public static string Generate() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
     /// <summary>
+    /// Letters a person can read off a screen and type on an e-ink keyboard: lowercase only (no shift or
+    /// symbol page) and without the look-alikes i, l and o.
+    /// </summary>
+    private const string TypeableAlphabet = "abcdefghjkmnpqrstuvwxyz";
+
+    /// <summary>
+    /// A 12-letter token (about 54 bits) for the OPDS feed URL, which gets typed by hand on a Kindle.
+    /// shortcut: far less entropy than <see cref="Generate"/>, fine for a LAN catalogue that answers 404
+    /// to guesses; rate-limit the OPDS route before exposing it to the internet.
+    /// </summary>
+    public static string GenerateTypeable() => RandomNumberGenerator.GetString(TypeableAlphabet, 12);
+
+    /// <summary>
     /// Lowercase hex SHA-256 of <paramref name="key"/> — what actually gets stored.
     /// <para>
     /// A single fast hash is the right choice here, not PBKDF2 or Argon2: the input is 256 bits of
@@ -29,6 +42,6 @@ public static class ApiKeyCrypto
     public static string Hash(string key) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
-    public static string Prefix(string key) =>
-        key.Length <= PrefixLength ? key : key[..PrefixLength];
+    public static string Prefix(string key, int length = PrefixLength) =>
+        key.Length <= length ? key : key[..length];
 }

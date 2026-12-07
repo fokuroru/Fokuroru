@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isSpreadShape } from './pageShape'
 
 /**
  * Page aspect ratios, measured in the browser as images load.
@@ -17,7 +18,7 @@ export function usePageAspects(urls: string[]) {
 
   const measure = useCallback((index: number, image: HTMLImageElement) => {
     if (!image.naturalWidth || !image.naturalHeight) return
-    const isWide = image.naturalWidth > image.naturalHeight
+    const isWide = isSpreadShape(image.naturalWidth, image.naturalHeight)
     setWide((current) => (current[index] === isWide ? current : { ...current, [index]: isWide }))
   }, [])
 
@@ -30,7 +31,7 @@ export type Spread = number[]
  * Groups pages into what is shown at once in double-page mode.
  *
  * The first page stands alone (covers are single, and pairing from index 0 puts every
- * subsequent spread out of phase). A page measured as wider than it is tall is a printed
+ * subsequent spread out of phase). A page measured as clearly wider than tall (see `isSpreadShape`) is a printed
  * two-page spread and also stands alone. Pages not measured yet are assumed portrait, so the
  * layout settles as images arrive rather than blocking on them.
  */
