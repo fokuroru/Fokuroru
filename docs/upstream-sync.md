@@ -45,7 +45,14 @@ Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never
 ### Not yet triaged
 - The 908 soft commits. Most are small fixes whose only conflict is the locale catalogues; take them area by area (reader, library, settings), regenerate catalogues, build and test each batch.
 
+### Security and privacy review (2026-12-07)
+Checked against the fork by behaviour, not commit subject:
+- Already in Fōkurōru: ImageSharp replaced by NetVips (`15456837b`), cached account data dropped on a 401 and at sign-in (`77ef624fc`), late 401 from an old session ignored (`6f3a1746a`), login names hidden from other readers in metadata history and on the leaderboard (`8869b84b1`, `4a761dab6`), sign-in rate limited before authentication.
+- Ported by hand: the sign-in limit buckets IPv4-mapped addresses with IPv4 and IPv6 per /64 (from `cff4dd36b`).
+- Not taken: `aca0d468d` (replaces the rate-limit middleware for fewer idle wakeups; performance only).
+
 ### Backlog: incompatible improvements worth building into Fōkurōru
+- **OPDS chapter thumbnails** (`b60a93ac9`, `9488b5d08`): each chapter entry gets its own first-page thumbnail, falling back to the series cover. Upstream moved the reader thumbnail code into a shared service first, which the fork's reader has diverged from; port by calling the fork's own thumbnail path from an OPDS route. Medium.
 - **Offline PWA** (`feat(pwa)`, ~9 commits): save chapters to the device, offline reading, queued progress replay, push notifications. Large; overlaps the Android app and KOReader plugin.
 - **Stored page conversion to WebP/AVIF** (`feat(library)`): already being ported by hand on `port/page-conversion`.
 - **ComicInfo scan group and age rating, `{Chapter Group}` naming token** (`feat(comicinfo)`). Small to medium.

@@ -300,7 +300,7 @@ public static class AuthServiceCollectionExtensions
                 // Partitioned by address so a flood against one account cannot deny sign-in to
                 // everyone else. Only meaningful behind a proxy once auth.trustedproxies is set —
                 // until then every request looks like it comes from the proxy itself.
-                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                RateLimitKey(ctx.Connection.RemoteIpAddress),
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 10,
@@ -324,5 +324,31 @@ public static class AuthServiceCollectionExtensions
         o.Lockout.MaxFailedAccessAttempts = auth.LockoutMaxAttempts > 0 ? auth.LockoutMaxAttempts : int.MaxValue;
         o.Lockout.DefaultLockoutTimeSpan = auth.LockoutDuration;
         o.Lockout.AllowedForNewUsers = true;
+    }
+
+    /// <summary>
+    /// The sign-in rate-limit bucket for an address. IPv4-mapped IPv6 shares the plain IPv4 bucket, and
+    /// IPv6 is limited per /64, since a client that holds a whole /64 could otherwise rotate through it.
+    /// </summary>
+    internal static string RateLimitKey(System.Net.IPAddress? address)
+    {
+        if (address is null)
+        {
+            return "unknown";
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || System.Net.IPAddress.IsLoopback(address))
+        {
+            return address.ToString();
+        }
+
+        var bytes = address.GetAddressBytes();
+        Array.Clear(bytes, 8, 8);
+        return new System.Net.IPAddress(bytes) + "/64";
     }
 }
