@@ -24,8 +24,8 @@ public record HomeFreshItem(
 /// <para>
 /// A chapter counts when sync first listed it as a new release (<see cref="Chapter.DiscoveredAt"/>,
 /// null for backfill), within <see cref="Window"/>, it is on disk, and the caller has not read it.
-/// The series must have been up to date <em>before</em> those arrived: every main chapter outside
-/// the fresh set read, and the series still running. Reading or deleting a fresh chapter takes it
+/// The series must have been up to date <em>before</em> those arrived: every main chapter below
+/// the fresh set read (whether or not it was downloaded), and only fresh chapters before the first unread gap count, and the series still running. Reading or deleting a fresh chapter takes it
 /// off the rail; once nothing fresh is left the series leaves too.
 /// </para>
 /// </summary>
@@ -69,10 +69,11 @@ public class FreshChaptersService(MakiDbContext db, Maki.Core.Configuration.IApp
             .GroupBy(x => x.SeriesId)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Number!.Value).ToHashSet());
 
-        var baseline = (await db.Chapters
+        // Every listed main chapter, readable or not: one that isn't fresh (not downloaded, banked)
+        // still has to be read for the reader to count as caught up past it.
+        var listed = (await db.Chapters
                 .AsNoTracking()
-                .Where(c => seriesIds.Contains(c.SeriesId) && c.Number != null &&
-                            (c.DiscoveredAt == null || c.DiscoveredAt < cutoff))
+                .Where(c => seriesIds.Contains(c.SeriesId) && c.Number != null)
                 .Select(c => new { c.SeriesId, c.Number })
                 .ToListAsync(ct))
             .Where(x => ReadingStatuses.IsMain(x.Number))
@@ -88,13 +89,18 @@ public class FreshChaptersService(MakiDbContext db, Maki.Core.Configuration.IApp
             }
 
             var read = readNumbers.GetValueOrDefault(group.Key) ?? [];
-            var before = ReadingStatuses.For(s.Status, baseline.GetValueOrDefault(group.Key) ?? [], read);
+            var freshNumbers = group.Select(c => c.Number!.Value).ToHashSet();
+            var others = (listed.GetValueOrDefault(group.Key) ?? []).Where(n => !freshNumbers.Contains(n)).ToList();
+            var firstFresh = freshNumbers.Min();
+            var before = ReadingStatuses.For(s.Status, others.Where(n => n < firstFresh).ToHashSet(), read);
             if (before != ReadingStatus.UpToDate)
             {
                 continue;
             }
 
-            var unread = group.Where(c => !read.Contains(c.Number!.Value)).OrderBy(c => c.Number).ToList();
+            // Stop at the first unread chapter that isn't fresh: nothing past a gap is offered.
+            var gap = others.Where(n => n > firstFresh && !read.Contains(n)).DefaultIfEmpty(decimal.MaxValue).Min();
+            var unread = group.Where(c => !read.Contains(c.Number!.Value) && c.Number < gap).OrderBy(c => c.Number).ToList();
             if (unread.Count == 0)
             {
                 continue;

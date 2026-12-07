@@ -140,4 +140,29 @@ public class FreshChaptersServiceTests : IDisposable
 
         Assert.Empty(await Rail());
     }
+
+    [Fact]
+    public async Task An_unread_gap_that_was_never_downloaded_is_not_up_to_date()
+    {
+        var series = Series();
+        Read(series, Chapter(series, 1));
+        Chapter(series, 2, Now.AddDays(-2), onDisk: false);
+        Chapter(series, 3, Now.AddDays(-1));
+
+        Assert.Empty(await Rail());
+    }
+
+    [Fact]
+    public async Task Chapters_past_an_undownloaded_gap_do_not_count()
+    {
+        var series = Series();
+        Read(series, Chapter(series, 1));
+        var next = Chapter(series, 2, Now.AddDays(-3));
+        Chapter(series, 3, Now.AddDays(-2), onDisk: false);
+        Chapter(series, 4, Now.AddDays(-1));
+
+        var item = Assert.Single(await Rail());
+        Assert.Equal(next, item.ChapterId);
+        Assert.Equal(1, item.NewChapterCount);
+    }
 }
