@@ -37,4 +37,18 @@ object SavedSeriesGroups {
 
     /** What the grid lists: a series with nothing saved has nothing to open, whatever is queued or failed for it. */
     fun visible(groups: List<SavedSeries>): List<SavedSeries> = groups.filter { it.saved > 0 }
+
+    /**
+     * The saved chapter to reopen a series at: the server's last known chapter when it is on the device,
+     * else the last one read here if unfinished, else the next unfinished saved chapter after it.
+     * shortcut: chapter ids stand in for reading order, which holds for chapters added in order.
+     */
+    fun resumeChapter(rows: List<Download>, lastKnown: Int?): Int? {
+        val done = rows.filter { it.state == State.DONE }.sortedBy { it.chapterId }
+        if (lastKnown != null && done.any { it.chapterId == lastKnown }) return lastKnown
+        val last = done.filter { it.readAt > 0 }.maxByOrNull { it.readAt }
+        if (last != null && !last.completed) return last.chapterId
+        val after = last?.chapterId ?: Int.MIN_VALUE
+        return done.firstOrNull { !it.completed && it.chapterId > after }?.chapterId
+    }
 }

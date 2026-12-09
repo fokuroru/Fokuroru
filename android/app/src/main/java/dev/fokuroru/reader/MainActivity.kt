@@ -30,6 +30,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.fokuroru.reader.data.ReadingSnapshot
+import dev.fokuroru.reader.data.SavedSeriesGroups
 import dev.fokuroru.reader.data.Store
 import dev.fokuroru.reader.device.Remote
 import dev.fokuroru.reader.input.PadAction
@@ -526,12 +527,20 @@ class MainActivity : AppCompatActivity() {
     /** A series page needs the server; offline, the saved chapters of that series open instead. */
     private fun openSavedSeries(url: String): Boolean {
         // Only when surely offline: a recent failed request is no reason to hijack a link the person tapped.
-        if (!prefs.offlineMode && offline.isOnline()) return false
+        if (!offline.knownUnreachable()) return false
         val uri = Uri.parse(url)
         if (uri.host != Uri.parse(prefs.serverUrl ?: return false).host) return false
         val id = Regex("^/series/(\\d+)/?$").matchEntire(uri.path ?: return false)?.groupValues?.get(1)?.toIntOrNull() ?: return false
         val saved = Store.get(this).all().filter { it.seriesId == id }
         if (saved.isEmpty()) return false
+        val resume = SavedSeriesGroups.resumeChapter(saved, ReadingSnapshot.load(this).items.firstOrNull { it.seriesId == id }?.chapterId)
+        if (resume != null) {
+            val target = "${prefs.serverUrl!!.trimEnd('/')}${Routes.reader(resume)}"
+            // Drop the series page from history so Back does not bounce into the reader again.
+            if (web.canGoBack()) web.goBack()
+            web.post { web.loadUrl(target) }
+            return true
+        }
         startActivity(
             Intent(this, SeriesDownloadsActivity::class.java)
                 .putExtra(SeriesDownloadsActivity.EXTRA_SERIES_ID, id)

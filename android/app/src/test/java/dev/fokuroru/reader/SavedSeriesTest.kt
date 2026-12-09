@@ -75,4 +75,17 @@ class SavedSeriesTest {
         assertEquals(1, group.unread)
         assertEquals(2, group.saved)
     }
+
+    @Test fun `resume picks the server chapter, else the last read here, else the next unfinished`() {
+        val rows = listOf(
+            row(1, 7, "S").copy(readAt = 5, completed = true),
+            row(2, 7, "S"),
+            row(3, 7, "S"),
+            row(4, 7, "S", State.QUEUED),
+        )
+        assertEquals(3, SavedSeriesGroups.resumeChapter(rows, 3))
+        assertEquals(2, SavedSeriesGroups.resumeChapter(rows, 4))
+        assertEquals(3, SavedSeriesGroups.resumeChapter(rows.map { if (it.chapterId == 3) it.copy(readAt = 9) else it }, null))
+        assertEquals(null, SavedSeriesGroups.resumeChapter(rows.map { it.copy(completed = true) }, null))
+    }
 }

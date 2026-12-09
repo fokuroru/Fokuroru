@@ -50,7 +50,7 @@ object ReadingSync {
 
         val ahead = prefs.autoDownloadNext
         if (ahead > 0) {
-            snapshot.items.take(3).forEach { item -> saveAhead(context, api, store, item.chapterId, ahead) }
+            snapshot.items.distinctBy { it.seriesId }.forEach { item -> saveAhead(context, api, store, item.chapterId, ahead) }
         }
 
         syncPreviews(context, api, prefs)

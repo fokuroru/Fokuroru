@@ -4,6 +4,10 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.14 (93)
+- Offline, tapping a series opens its saved copy straight in the reader at your last reading point, instead of trying to load the series page. It also kicks in when the phone has Wi-Fi but the server can't be reached.
+- Auto-download now saves the next chapters for every series on your reading rails, not just the first three.
+
 ## 0.6.13 (92)
 - New chapters no longer open on blank pages: the reader shows pages straight away instead of waiting for split pages to be joined.
 - A swipe on the last page of a chapter now goes on to the end screen or the next chapter.
