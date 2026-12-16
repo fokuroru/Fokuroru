@@ -147,6 +147,8 @@ export default function CommandPalette({ navItems }: Props) {
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
+    // An IME uses Enter and the arrows to pick and commit a candidate (Safari reports keyCode 229).
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setSelected((i) => (results.length ? (i + 1) % results.length : 0))
