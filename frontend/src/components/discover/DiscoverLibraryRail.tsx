@@ -128,8 +128,10 @@ export function DiscoverLibraryRail({
   const add = () => {
     if (!rootFolderId) return
     addMutationId.current ??= randomUUID()
-    addSeries.mutate(
-      {
+    // Through the promise, not per-call callbacks: those are skipped once this card unmounts (closed
+    // or hopped away before the answer), and the toast and the watched-episodes step must still run.
+    void addSeries
+      .mutateAsync({
         metadataProviderId: item.providerId,
         rootFolderId: Number(rootFolderId),
         monitored: shownMonitorMode !== 'None',
@@ -138,9 +140,9 @@ export function DiscoverLibraryRail({
         addedFrom: addedFrom ?? 'library',
         clientMutationId: addMutationId.current,
         upgradeProfileId: upgradeProfileId ? Number(upgradeProfileId) : null,
-      },
-      {
-        onSuccess: (series) => {
+      })
+      .then(
+        (series) => {
           // Deliberately stay put: adding used to jump straight to the series page, throwing away
           // the Discover filters the user had set up and making a second add a round trip. The
           // button becomes "Go to series" instead, so leaving is their choice.
@@ -166,14 +168,13 @@ export function DiscoverLibraryRail({
             autoClose: warnings.length > 0 ? false : undefined,
           })
         },
-        onError: (error) => {
+        (error: unknown) => {
           // 410 means this mutation id belongs to an add that committed and was then deleted. The
           // id is sticky so a retry cannot double-add; keeping it after a 410 would make every
           // later press fail the same way, so adding again becomes a genuinely new operation.
           if (error.message.startsWith('API 410')) addMutationId.current = null
         },
-      },
-    )
+      )
   }
 
   const request = () => {
