@@ -80,6 +80,9 @@ export function DiscoverDetailModal({
   const rerollTimer = useRef<number | undefined>(undefined)
   const open = item != null
   const [previewFor, setPreviewFor] = useState<string | null>(null)
+  // Leaving the series (closing by Back, a hop, a reroll) releases its preview job, so coming back to
+  // it must not open the reader again on its own. Closed, this stays mounted with no item.
+  if (previewFor !== null && previewFor !== item?.providerId) setPreviewFor(null)
   const previewing = previewFor != null && previewFor === item?.providerId
   useEffect(() => {
     if (open) return
