@@ -217,7 +217,7 @@ public static partial class ScrobbleMatching
                 .Select(pair => pair.Score)
                 .DefaultIfEmpty(0)
                 .Max();
-            if (score > bestScore)
+            if (score > bestScore || (score == bestScore && best is { Novel: true } && !candidate.Novel))
             {
                 (best, bestScore) = (candidate, score);
             }
