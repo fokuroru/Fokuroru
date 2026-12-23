@@ -126,7 +126,7 @@ public class SeriesEmbeddingIndexer(
             {
                 logger.LogWarning("Embedding index skipped — embedder not ready");
                 // A server message catalogue key, not display text: this project has no ILocalizer
-                // (see CLAUDE.md's directory ownership), and EmbeddingIndexStatus.LastError is read
+                // (see AGENTS.md's directory ownership), and EmbeddingIndexStatus.LastError is read
                 // by SettingsController and rendered there.
                 status.End(0, 0, "install.embeddingModel.notAvailable");
                 return new IndexResult(0, 0, 0);
@@ -139,6 +139,15 @@ public class SeriesEmbeddingIndexer(
             }
 
             store.EnsureSchema();
+            // Series vectors notice a model change through their hashes; tag names are only ever
+            // embedded once, so a full pass under a new model has to throw the old ones away.
+            var modelChanged = !string.Equals(
+                store.GetModelVersion(), options.ModelVersion, StringComparison.OrdinalIgnoreCase);
+            if (limit is null && modelChanged)
+            {
+                store.ClearTagVectors();
+            }
+
             var existing = store.GetHashes();
             var tagged = store.GetTaggedIds();
 
@@ -251,6 +260,21 @@ public class SeriesEmbeddingIndexer(
                 // Reconcile the total against what this pass actually saw — the cached count came
                 // from a separate query and can disagree if the dump was swapped in between.
                 status.SetTotal(scanned);
+
+                // Only a full pass has re-embedded every row, so only it can say the file is now
+                // this model's throughout.
+                if (modelChanged)
+                {
+                    store.SetModelVersion(options.ModelVersion);
+                    try
+                    {
+                        store.Compact();
+                    }
+                    catch (SqliteException ex)
+                    {
+                        logger.LogWarning(ex, "Embedding index compaction after the model change failed; the file keeps its old size");
+                    }
+                }
             }
 
             status.Report(scanned, embedded);
@@ -353,7 +377,6 @@ public class SeriesEmbeddingIndexer(
         int Id, string Name, byte Class, bool IsSpoiler, long SeriesCount, string Category,
         string NamePath = "");
 
-    /// <summary>Parses the tags_v2 JSON array; tolerant of missing fields and bad JSON.</summary>
     /// <summary>
     /// The first segment of a <c>name_path</c>. Split rather than stored whole because only the root
     /// distinguishes what a tag is <em>about</em> - everything below it narrows within that kind,
@@ -365,6 +388,7 @@ public class SeriesEmbeddingIndexer(
         return (cut < 0 ? namePath : namePath[..cut]).Trim();
     }
 
+    /// <summary>Parses the tags_v2 JSON array; tolerant of missing fields and bad JSON.</summary>
     internal static List<ParsedTag> ParseTags(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))

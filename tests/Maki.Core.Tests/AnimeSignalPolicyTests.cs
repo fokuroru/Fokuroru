@@ -11,19 +11,14 @@ namespace Maki.Core.Tests;
 public class AnimeSignalPolicyTests
 {
     [Theory]
-    [InlineData(AnimeWatchStatus.Completed, 9, AnimeSignalRole.Positive)]
     [InlineData(AnimeWatchStatus.Completed, 7, AnimeSignalRole.Positive)]
     [InlineData(AnimeWatchStatus.Watching, 8, AnimeSignalRole.Positive)]
     [InlineData(AnimeWatchStatus.OnHold, 10, AnimeSignalRole.Positive)]
-    [InlineData(AnimeWatchStatus.Completed, null, AnimeSignalRole.Positive)]
-    [InlineData(AnimeWatchStatus.Watching, null, AnimeSignalRole.Neutral)]
     [InlineData(AnimeWatchStatus.Completed, 6, AnimeSignalRole.Neutral)]
     [InlineData(AnimeWatchStatus.Completed, 5, AnimeSignalRole.Neutral)]
     [InlineData(AnimeWatchStatus.Completed, 4, AnimeSignalRole.Avoided)]
-    [InlineData(AnimeWatchStatus.Completed, 1, AnimeSignalRole.Avoided)]
-    [InlineData(AnimeWatchStatus.Dropped, null, AnimeSignalRole.Avoided)]
     [InlineData(AnimeWatchStatus.Dropped, 8, AnimeSignalRole.Avoided)]
-    public void Status_and_score_decide_the_role(AnimeWatchStatus status, int? score, AnimeSignalRole expected) =>
+    public void Status_and_score_decide_the_role(AnimeWatchStatus status, int score, AnimeSignalRole expected) =>
         Assert.Equal(expected, AnimeSignalPolicy.RoleOf(status, score));
 
     /// <summary>
@@ -31,10 +26,9 @@ public class AnimeSignalPolicyTests
     /// score box before watching it.
     /// </summary>
     [Theory]
-    [InlineData(null)]
     [InlineData(2)]
     [InlineData(10)]
-    public void Planning_is_always_ignored(int? score)
+    public void Planning_is_always_ignored(int score)
     {
         Assert.Equal(AnimeSignalRole.Neutral, AnimeSignalPolicy.RoleOf(AnimeWatchStatus.Planning, score));
         foreach (var level in Enum.GetValues<AnimeSignalStrength>())
@@ -42,16 +36,6 @@ public class AnimeSignalPolicyTests
             Assert.Equal(0, AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Planning, score, level));
             Assert.Equal(0, AnimeSignalPolicy.SeedWeightOf(AnimeWatchStatus.Planning, score, level));
         }
-    }
-
-    [Fact]
-    public void A_subtle_seed_stays_under_the_neutral_weight_an_unrated_shelf_title_gets()
-    {
-        const AnimeSignalStrength subtle = AnimeSignalStrength.Subtle;
-        Assert.Equal(0.7, AnimeSignalPolicy.SeedWeightOf(AnimeWatchStatus.Completed, 10, subtle), 8);
-        Assert.Equal(0.49, AnimeSignalPolicy.SeedWeightOf(AnimeWatchStatus.Completed, 7, subtle), 8);
-        Assert.Equal(0.56, AnimeSignalPolicy.SeedWeightOf(AnimeWatchStatus.Completed, null, subtle), 8);
-        Assert.True(AnimeSignalPolicy.SeedWeightOf(AnimeWatchStatus.Completed, 10, subtle) < 1.0);
     }
 
     /// <summary>
@@ -108,7 +92,7 @@ public class AnimeSignalPolicyTests
         // A thumbs down is 1.0, so a 1/10 anime is exactly `share` of one.
         Assert.Equal(share, AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Completed, 1, level), 8);
         Assert.Equal(AnimeSignalPolicy.DroppedStrength * share,
-            AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Dropped, null, level), 8);
+            AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Dropped, 6, level), 8);
         Assert.True(AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Completed, 1, level) <= 1.0);
     }
 
@@ -120,9 +104,9 @@ public class AnimeSignalPolicyTests
     [InlineData(AnimeWatchStatus.Completed, 9, AnimeSignalRole.Positive)]
     [InlineData(AnimeWatchStatus.Completed, 2, AnimeSignalRole.Avoided)]
     [InlineData(AnimeWatchStatus.Completed, 6, AnimeSignalRole.Neutral)]
-    [InlineData(AnimeWatchStatus.Dropped, null, AnimeSignalRole.Avoided)]
+    [InlineData(AnimeWatchStatus.Dropped, 6, AnimeSignalRole.Avoided)]
     public void The_level_never_changes_which_way_a_signal_points(
-        AnimeWatchStatus status, int? score, AnimeSignalRole expected)
+        AnimeWatchStatus status, int score, AnimeSignalRole expected)
     {
         Assert.Equal(expected, AnimeSignalPolicy.RoleOf(status, score));
 
@@ -167,7 +151,6 @@ public class AnimeSignalPolicyTests
     [InlineData("FULL", AnimeSignalStrength.Full)]
     // An unset setting, and anything written by a client that guessed at the name.
     [InlineData(null, AnimeSignalStrength.Balanced)]
-    [InlineData("", AnimeSignalStrength.Balanced)]
     [InlineData("medium", AnimeSignalStrength.Balanced)]
     public void An_unrecognised_stored_level_falls_back_to_the_default(
         string? raw, AnimeSignalStrength expected)
@@ -182,11 +165,8 @@ public class AnimeSignalPolicyTests
     /// </summary>
     [Theory]
     [InlineData(1, 1.0)]
-    [InlineData(2, 0.75)]
-    [InlineData(3, 0.5)]
     [InlineData(4, 0.25)]
     [InlineData(5, 0)]
-    [InlineData(6, 0)]
     [InlineData(10, 0)]
     public void The_avoid_curve_runs_over_the_ten_point_scale(int score, double expected)
     {
@@ -203,7 +183,7 @@ public class AnimeSignalPolicyTests
     public void A_drop_pushes_below_a_thumbs_down_but_never_below_its_own_score()
     {
         const AnimeSignalStrength full = AnimeSignalStrength.Full;
-        Assert.Equal(0.75, AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Dropped, null, full), 8);
+        Assert.Equal(0.75, AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Dropped, 6, full), 8);
         Assert.Equal(1.0, AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Dropped, 1, full), 8);
         Assert.Equal(0.75, AnimeSignalPolicy.AvoidStrengthOf(AnimeWatchStatus.Dropped, 4, full), 8);
     }

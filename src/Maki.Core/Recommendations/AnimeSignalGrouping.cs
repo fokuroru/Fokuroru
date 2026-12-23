@@ -26,14 +26,14 @@ public record AnimeSignalRow(
 /// </param>
 /// <param name="Services">Which trackers contributed, ordered, for the badges on the panel.</param>
 /// <param name="AnimeCount">Distinct anime behind this group after cross-tracker dedupe: the season count.</param>
-/// <param name="Score">The averaged score over the entries that carry one, or null when none does.</param>
+/// <param name="Score">The averaged score of the season entries. Every row that reaches a group carries one.</param>
 public record AnimeSignalGroup(
     string Key,
     long? MangaBakaId,
     string Title,
     IReadOnlyList<string> Services,
     int AnimeCount,
-    double? Score,
+    double Score,
     AnimeWatchStatus Status)
 {
     public AnimeSignalRole Role => AnimeSignalPolicy.RoleOf(Status, Score);
@@ -100,6 +100,19 @@ public static class AnimeSignalGrouping
                 a.Score is { } score ? (int)Math.Round(score, MidpointRounding.AwayFromZero) : null,
                 a.Status, a.Format, a.StartDate, a.EndDate, a.Episodes, a.Progress, a.MangaBakaId))
             .ToList();
+
+    /// <summary>
+    /// Manga whose anime the reader knows: every matched Completed or Watching entry, scored or not.
+    /// Paused and dropped entries are left out: the sync keeps only the scored ones, so counting
+    /// them would hide a manga while the entry is scored and bring it back once the score goes.
+    /// This is exposure, not taste, so like <see cref="Watched"/> it must never feed seeding.
+    /// </summary>
+    public static IReadOnlySet<long> WatchedManga(IEnumerable<AnimeSignalRow> rows) =>
+        Watched(rows)
+            .Where(s => s.MangaBakaId is not null
+                        && s.Status is AnimeWatchStatus.Completed or AnimeWatchStatus.Watching)
+            .Select(s => s.MangaBakaId!.Value)
+            .ToHashSet();
 
     /// <summary>
     /// What makes two rows the same anime. The MyAnimeList id when both sides know it, which is the
@@ -173,7 +186,7 @@ public static class AnimeSignalGrouping
             all.SelectMany(a => a.Services).Distinct(StringComparer.Ordinal)
                 .OrderBy(s => s, StringComparer.Ordinal).ToList(),
             all.Count,
-            Average(evidence.Select(a => a.Score)),
+            evidence.Average(a => a.Score!.Value),
             evidence.First(a => StatusRank(a.Status) == rank).Status);
     }
 

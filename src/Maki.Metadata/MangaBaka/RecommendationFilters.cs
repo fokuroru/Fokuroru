@@ -44,6 +44,18 @@ public record RecommendationFilters(
     public static readonly RecommendationFilters None = new();
 
     /// <summary>
+    /// Whether anything but <see cref="ContentRatings"/> narrows the results. Compare with this, not with
+    /// <see cref="None"/>: record equality compares the lists by reference, and the server attaches empty
+    /// never-show, rule and credit lists to every request. Null and empty lists narrow nothing, except
+    /// <see cref="CreditIds"/>, where an empty list (named people found nowhere) matches nothing.
+    /// </summary>
+    public bool NarrowsBeyondContentRatings =>
+        YearMin is not null || YearMax is not null || Types is { Count: > 0 } || Statuses is { Count: > 0 } ||
+        MinRating is not null || Genres is { Count: > 0 } || MinChapters is not null || MaxChapters is not null ||
+        Tags is { Count: > 0 } || Rules is { Count: > 0 } || Hidden is { Count: > 0 } || Credits is { Count: > 0 } ||
+        CreditIds is not null;
+
+    /// <summary>
     /// A saved filter as wire filters, the server-side twin of the client's <c>filtersFromSpec</c>.
     /// Empty lists read as no constraint.
     /// </summary>
@@ -147,7 +159,7 @@ public record RecommendationFilters(
             parts.Add(rule.Mode switch
             {
                 CatalogueRules.Any => $"({string.Join(" OR ", tests)})",
-                CatalogueRules.None => $"NOT ({string.Join(" OR ", tests)})",
+                CatalogueRules.None => $"({alias}.genres IS NULL OR NOT ({string.Join(" OR ", tests)}))",
                 _ => string.Join(" AND ", tests),
             });
             ruleIndex++;
@@ -171,7 +183,9 @@ public record RecommendationFilters(
 
         AppendIn(cmd, parts, alias, "type", Types, $"{prefix}_t");
         AppendIn(cmd, parts, alias, "status", Statuses, $"{prefix}_s");
-        AppendIn(cmd, parts, alias, "content_rating", ContentRatings, $"{prefix}_cr", emptyMatchesNothing: true);
+        AppendIn(
+            cmd, parts, alias, "content_rating", ContentRating.CoversAll(ContentRatings) ? null : ContentRatings,
+            $"{prefix}_cr", emptyMatchesNothing: true);
 
         return parts.Count > 0 ? " AND " + string.Join(" AND ", parts) : string.Empty;
     }

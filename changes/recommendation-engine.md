@@ -1,0 +1,1 @@
+- **Newer recommendation engine.** Discover and search now run on upstream's current engine, with feel vectors, an also-finished table and a penalty for titles everyone gets. After updating, a new search index downloads a few minutes after start; semantic search and picks are limited until it lands.

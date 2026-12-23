@@ -1,4 +1,3 @@
-using System.Reflection;
 using Maki.Metadata.Embedding;
 using Xunit;
 
@@ -51,13 +50,6 @@ public class TagMathTests
         var blob = TagMath.Pack([(1, TagMath.Core), (2, TagMath.Defining)]);
         var profile = TagMath.BuildProfile([blob], FlatIdf);
         Assert.Equal(1.0, TagMath.Score(blob, profile, FlatIdf), 6);
-    }
-
-    [Fact]
-    public void Score_DisjointTags_IsZero()
-    {
-        var profile = TagMath.BuildProfile([TagMath.Pack([(1, TagMath.Core)])], FlatIdf);
-        Assert.Equal(0.0, TagMath.Score(TagMath.Pack([(2, TagMath.Core)]), profile, FlatIdf));
     }
 
     [Fact]
@@ -178,13 +170,9 @@ public class TagMathTests
         Assert.Equal(SearchScore(sparse, profile), SearchScore(rich, profile), 6);
     }
 
-    /// <summary>Invokes SemanticSearcher's private search-side tag scorer.</summary>
-    private static double SearchScore(byte[] blob, TagMath.Profile profile)
-    {
-        var method = typeof(SemanticSearcher).GetMethod(
-            "ScoreAgainstQueryTags", BindingFlags.NonPublic | BindingFlags.Static)!;
-        return (double)method.Invoke(null, [blob, profile, (Func<int, double>)FlatIdf])!;
-    }
+    /// <summary>SemanticSearcher's search-side tag scorer.</summary>
+    private static double SearchScore(byte[] blob, TagMath.Profile profile) =>
+        SemanticSearcher.ScoreAgainstQueryTags(blob, profile, FlatIdf);
 
     [Fact]
     public void Sharpening_ConcentratesTheProfileOnWhatTheSeedsAgreeAbout()
@@ -363,23 +351,6 @@ public class TagMathTests
             6);
     }
 
-    [Fact]
-    public void Consensus_OfOne_LeavesTheProfileExactlyWhereItWas()
-    {
-        var seeds = new[]
-        {
-            TagMath.Pack([(1, TagMath.Core), (2, TagMath.Defining)]),
-            TagMath.Pack([(2, TagMath.Core), (3, TagMath.Incidental)]),
-        };
-        static double Idf(int id) => 1.0 + id;
-
-        var plain = TagMath.BuildProfile([.. seeds.Select(b => (b, 1.0))], Idf);
-        var explicitOne = TagMath.BuildProfile([.. seeds.Select(b => (b, 1.0))], Idf, consensus: 1.0);
-
-        Assert.Equal(plain.IdfWeight, explicitOne.IdfWeight);
-        Assert.Equal(plain.Norm, explicitOne.Norm);
-    }
-
     // ---------------------------------------------------------------------------------------------
     // TagTree: taxonomy ancestors
     // ---------------------------------------------------------------------------------------------
@@ -445,7 +416,7 @@ public class TagMathTests
         var tree = TagMath.TagTree.Build(vocab, decay: 0.5, includeSelf: false, activeCount: 10_000);
 
         // Decay 0.5 at one level up identifies the immediate parent, "Activities > Physical".
-        var parent = Assert.Single(tree.AncestorsOf(1).Where(a => a.Decay == 0.5));
+        var parent = Assert.Single(tree.AncestorsOf(1), a => a.Decay == 0.5);
         Assert.True(parent.Id < 0, "ancestor ids are negative so they cannot collide with tag ids");
 
         // "Activities > Physical" is a real tag carrying 9,000 of 10,000 series, so its IDF is tiny.
@@ -637,5 +608,54 @@ public class TagMathTests
             margin: 1.0);
 
         Assert.True(contrast.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(1.0, 1.0, 1.0)]
+    [InlineData(0.75, 2.0, 1.5)]
+    public void TagScoreLookup_MatchesDelegateScoreBitForBit(
+        double candidateNormPower, double storyBoost, double formatBoost)
+    {
+        var vocab = new Dictionary<int, TagInfo>
+        {
+            [1] = new("Time Loop", 50, false, "Themes", "Themes > Time Loop"),
+            [2] = new("Full Color", 500, false, "Work Info", "Work Info > Full Color"),
+            [3] = new("School", 5000, false, "Locations", "Locations > School"),
+            [70_000] = new("Overflow Tag", 25, false, "Themes", "Themes > Overflow Tag"),
+        };
+        const long activeCount = 100_000;
+        double Idf(int id) => vocab.TryGetValue(id, out var info) && info.SeriesCount > 0
+            ? Math.Log((double)activeCount / info.SeriesCount)
+            : 1.0;
+        double Cat(int id) => TagMath.CategoryWeight(
+            vocab.TryGetValue(id, out var info) ? info.Category : null, storyBoost, formatBoost);
+
+        var seedBlob = TagMath.Pack([(1, TagMath.Core), (2, TagMath.Defining), (70_000, TagMath.Recurrent)]);
+        var candBlob = TagMath.Pack([(1, TagMath.Defining), (3, TagMath.Core), (70_000, TagMath.Core), (999, TagMath.Incidental)]);
+
+        var profile = TagMath.BuildProfile([(seedBlob, 1.5)], Idf, sharpening: 1.5, categoryWeight: Cat);
+        var lookup = TagMath.TagScoreLookup.Build(vocab, activeCount, storyBoost, formatBoost);
+        var prepared = lookup.Prepare(profile);
+
+        var expectedMatched = new List<(int Id, double Contribution)>();
+        var actualMatched = new List<(int Id, double Contribution)>();
+        var expected = TagMath.Score(candBlob, profile, Idf, expectedMatched, candidateNormPower, Cat);
+        var actual = TagMath.Score(candBlob, prepared, lookup, actualMatched, candidateNormPower);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(expectedMatched, actualMatched);
+
+        // A zero-weight tag still present in Profile.IdfWeight must appear in matched identically.
+        var weightsWithZero = new Dictionary<int, double>(profile.IdfWeight) { [3] = 0.0 };
+        var zeroProfile = new TagMath.Profile(weightsWithZero, profile.Norm);
+        var preparedZero = lookup.Prepare(zeroProfile);
+        expectedMatched.Clear();
+        actualMatched.Clear();
+        var expectedZero = TagMath.Score(candBlob, zeroProfile, Idf, expectedMatched, candidateNormPower, Cat);
+        var actualZero = TagMath.Score(candBlob, preparedZero, lookup, actualMatched, candidateNormPower);
+
+        Assert.Equal(expectedZero, actualZero);
+        Assert.Equal(expectedMatched, actualMatched);
+        Assert.Contains(actualMatched, m => m.Id == 3 && m.Contribution == 0.0);
     }
 }

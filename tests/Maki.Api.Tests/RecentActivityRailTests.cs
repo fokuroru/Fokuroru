@@ -59,8 +59,9 @@ public class RecentActivityRailTests : IDisposable
             IReadOnlyDictionary<long, double>? seedWeights = null,
             IReadOnlyDictionary<long, double>? avoidWeights = null, double diversity = 0,
             EmbeddingMath.Weights? weights = null, bool coGraph = true, bool coRead = true,
-            bool taste = true, ICollection<EmbeddingMath.CandidateFeatures>? features = null,
-            CancellationToken ct = default)
+            bool taste = true, bool ease = true, ICollection<EmbeddingMath.CandidateFeatures>? features = null,
+            double? graphWeight = null, IReadOnlyDictionary<long, double>? demote = null, bool common = false,
+            bool lanes = false, bool? feel = null, CancellationToken ct = default)
         {
             Seen.Add(seedIds);
             IReadOnlyList<MangaBakaRecommendation> result =
@@ -400,8 +401,9 @@ public class RecentActivityRailTests : IDisposable
             IReadOnlyDictionary<long, double>? seedWeights = null,
             IReadOnlyDictionary<long, double>? avoidWeights = null, double diversity = 0,
             EmbeddingMath.Weights? weights = null, bool coGraph = true, bool coRead = true,
-            bool taste = true, ICollection<EmbeddingMath.CandidateFeatures>? features = null,
-            CancellationToken ct = default)
+            bool taste = true, bool ease = true, ICollection<EmbeddingMath.CandidateFeatures>? features = null,
+            double? graphWeight = null, IReadOnlyDictionary<long, double>? demote = null, bool common = false,
+            bool lanes = false, bool? feel = null, CancellationToken ct = default)
         {
             var picks = seedIds
                 .Take(attributeTo)
@@ -532,8 +534,9 @@ public class RecentActivityRailTests : IDisposable
             IReadOnlyDictionary<long, double>? seedWeights = null,
             IReadOnlyDictionary<long, double>? avoidWeights = null, double diversity = 0,
             EmbeddingMath.Weights? weights = null, bool coGraph = true, bool coRead = true,
-            bool taste = true, ICollection<EmbeddingMath.CandidateFeatures>? features = null,
-            CancellationToken ct = default) =>
+            bool taste = true, bool ease = true, ICollection<EmbeddingMath.CandidateFeatures>? features = null,
+            double? graphWeight = null, IReadOnlyDictionary<long, double>? demote = null, bool common = false,
+            bool lanes = false, bool? feel = null, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<MangaBakaRecommendation>>(
                 [.. tags.Select((t, n) => Pick(8000 + n, tags: [t]))]);
     }

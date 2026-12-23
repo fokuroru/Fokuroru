@@ -67,6 +67,19 @@ public sealed record TasteVectorTuning
     public int MaxSeedQueries { get; init; }
 
     /// <summary>
+    /// Replaces the seed centroid with the implicit-ALS user solve (<see cref="TasteFoldIn"/>).
+    /// Measurement only, ships off; numbers in <c>distribution/history</c>. Eval knob:
+    /// <c>tasteusersolve</c>.
+    /// </summary>
+    public bool UserSolve { get; init; }
+
+    /// <summary>The solve's ridge, the trainer's <c>--lambda</c>. Eval knob: <c>tastesolvelambda</c>.</summary>
+    public double UserSolveLambda { get; init; } = 6;
+
+    /// <summary>The solve's confidence scale, the trainer's <c>--alpha</c>. Eval knob: <c>tastesolvealpha</c>.</summary>
+    public double UserSolveAlpha { get; init; } = 12;
+
+    /// <summary>
     /// Cosine a row must reach, as a fraction of the best behavioural candidate's, before the
     /// channel may inject it into a pool the text channels never selected.
     ///
@@ -108,4 +121,48 @@ public sealed record TasteVectorTuning
     /// </para>
     /// </summary>
     public int MaxInjected { get; init; } = 100;
+
+    /// <summary>
+    /// What a candidate the artifact has no vector for scores on this channel, as a share of the
+    /// mean of the 40 best behavioural scores in the request's pool. 0, which ships, scores it 0.
+    ///
+    /// <para>
+    /// Measurement only (eval key <c>tastemissing</c>). At 0 a row without a vector gives up the
+    /// whole term, about 1.5 points against a page pick, and on held-out readers no such row reaches
+    /// the page. A flat stand-in does not fix that: rows without reader data are next reads about a
+    /// tenth as often as covered ones at the same score. See distribution/history, "v9: series the
+    /// reader data does not cover".
+    /// </para>
+    /// </summary>
+    public double MissingShare { get; init; }
+
+    /// <summary>
+    /// Maximum number of taste-space clusters for multi-interest behavioural scoring
+    /// (<see cref="TasteClusters"/>). 0 is off (ships): uses a single shelf-wide centroid.
+    /// Eval key <c>tasteclusters</c>.
+    /// </summary>
+    public int ClusterCount { get; init; }
+
+    /// <summary>
+    /// Temperature tau for the von Mises-Fisher mixture across taste clusters:
+    /// <c>tau * log(sum_k share_k * exp(cos_k / tau))</c>. Lower values protect minority tastes
+    /// more strongly; non-positive values take the plain maximum across clusters.
+    /// Eval key <c>tasteclustertemp</c>.
+    /// </summary>
+    public double ClusterTemp { get; init; } = 0.15;
+
+    /// <summary>Minimum seeds a taste cluster needs to stand on its own. Eval key <c>tasteclustermin</c>.</summary>
+    public int MinClusterSeeds { get; init; } = 3;
+
+    /// <summary>Minimum share of covered seed weight a taste cluster needs. Eval key <c>tasteclustershare</c>.</summary>
+    public double MinClusterShare { get; init; } = 0.08;
+
+    /// <summary>Merge taste clusters whose centroids sit at or above this cosine. Eval key <c>tasteclustermerge</c>.</summary>
+    public double ClusterMergeCosine { get; init; } = 0.85;
+
+    /// <summary>
+    /// Solves <see cref="TasteFoldIn"/> per cluster (unit-normalized) instead of using raw cluster
+    /// centroids when <see cref="ClusterCount"/> &gt;= 2. Off by default. Eval key <c>tasteclusterfoldin</c>.
+    /// </summary>
+    public bool ClusterUserSolve { get; init; }
 }

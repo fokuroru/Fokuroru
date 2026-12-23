@@ -22,12 +22,12 @@ public record RecommendationsResult(
     bool RestartRequired = false);
 
 /// <summary>One recommendation as Discover Weekly ranks it.</summary>
-public sealed record RankedRecommendationPick(
+public sealed record WeeklyCandidate(
     long SeriesId, IReadOnlyList<string> CandidateTags, bool CoRecommended, bool CoRead, bool TasteMatch,
     int? FranchiseId, IReadOnlyList<long>? FeelSeedIds = null, IReadOnlyList<long>? CoReadSeedIds = null);
 
 internal sealed record RankedCandidates(
-    IReadOnlyList<RankedRecommendationPick> Picks,
+    IReadOnlyList<WeeklyCandidate> Picks,
     IReadOnlyList<MangaBakaRecommendation> Related,
     IReadOnlyList<MangaBakaRecommendation> Cards);
 
@@ -67,6 +67,10 @@ public class RecommendationService(
     ILogger<RecommendationService> logger,
     SeriesPreviewService? previews = null)
 {
+    /// <summary>Recommender channels default to on.</summary>
+    private async Task<bool> OnAsync(string key, CancellationToken ct) =>
+        !string.Equals(await settings.GetAsync(key, ct), "false", StringComparison.OrdinalIgnoreCase);
+
     private const int PageSize = 40;
     private const int PoolSize = 200;
 
@@ -132,14 +136,14 @@ public class RecommendationService(
         }
 
         var picks = cards
-            .Select(c => new RankedRecommendationPick(
+            .Select(c => new WeeklyCandidate(
                 CatalogueId(c), c.MatchedTags, c.CoRecommended, c.CoRead, c.TasteMatch, c.FranchiseId))
             .ToList();
         return picks.Count == 0 ? null : new RankedCandidates(picks, related, cards);
     }
 
     internal static IReadOnlyList<MangaBakaRecommendation> CardsFor(
-        RankedCandidates ranked, IReadOnlyList<RankedRecommendationPick> chosen)
+        RankedCandidates ranked, IReadOnlyList<WeeklyCandidate> chosen)
     {
         var byId = ranked.Cards.GroupBy(CatalogueId).ToDictionary(g => g.Key, g => g.First());
         return chosen.Select(c => byId.GetValueOrDefault(c.SeriesId)).OfType<MangaBakaRecommendation>().ToList();
@@ -273,7 +277,10 @@ public class RecommendationService(
                     ? await semantic.GetSimilarAsync(seeds, exclude, PoolSize, filters, request.Obscurity,
                         seedWeight.Count > 0 ? seedWeight : null,
                         snapshot.Avoided.Count > 0 ? snapshot.Avoided : null, request.Diversity,
-                        coGraph: coGraph, coRead: coRead, taste: tasteVectors, ct: ct)
+                        coGraph: coGraph, coRead: coRead, taste: tasteVectors,
+                        ease: await OnAsync(SettingKeys.RecommendationsEase, ct),
+                        common: await OnAsync(SettingKeys.RecommendationsPageShare, ct),
+                        feel: await OnAsync(SettingKeys.RecommendationsFeelVectors, ct) ? null : false, ct: ct)
                     : [];
                 var mode = similar.Count > 0 ? "semantic" : "genre";
                 if (similar.Count == 0)

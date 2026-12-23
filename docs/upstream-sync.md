@@ -14,7 +14,9 @@ Fork limits of these ports:
 
 Discover Weekly is ported onto the fork's current engine, with a small screen of its own: no earlier-weeks browser, seen tracking or Home placement.
 
-Still to port: the newer recommendation engine.
+The recommendation engine library (`Maki.Metadata`, `Maki.Core/Recommendations`) is taken from upstream/main, keeping the fork's online MangaBaka provider, the "use local database" setting and `ContentRating.Lower`. The API services that rank and show picks are still the fork's.
+
+Not ported: upstream's newer ranking logic in `RecommendationService`, `DiscoverService` and the rails (lanes, known-title demotion), and any settings switches for the new channels.
 
 ## 2026-12-23
 

@@ -141,6 +141,7 @@ public class SimilarSeriesService(SemanticRecommender semantic, ILogger<SimilarS
                 coGraph: false,
                 coRead: false,
                 taste: false,
+                ease: false,
                 ct: ct);
 
             entry.Results = results;

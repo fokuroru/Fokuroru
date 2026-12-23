@@ -8,7 +8,7 @@ namespace Maki.Api.Tests;
 
 public class DiscoverWeeklyTests
 {
-    private static RankedRecommendationPick Pick(long id, int? franchise = null, long? feelSeed = null,
+    private static WeeklyCandidate Pick(long id, int? franchise = null, long? feelSeed = null,
         params string[] tags) =>
         new(id, tags, false, false, false, franchise,
             FeelSeedIds: feelSeed is long seed ? [seed] : null);
@@ -16,7 +16,7 @@ public class DiscoverWeeklyTests
     /// <summary>A whole-shelf ranking of ids 1..n and a focused one of ids 1001..1000+m.</summary>
     private static WeeklySelectorInput Input(
         int shelf = 400, int focus = 300, IReadOnlySet<long>? excluded = null, IReadOnlySet<int>? franchises = null,
-        Func<long, RankedRecommendationPick>? focusPick = null) =>
+        Func<long, WeeklyCandidate>? focusPick = null) =>
         new(
             Enumerable.Range(1, shelf).Select(i => Pick(i)).ToList(),
             [],

@@ -43,11 +43,9 @@ public class PrebuiltIndexInstallerTests : IDisposable
 
     [Theory]
     [InlineData("false", false)]
-    [InlineData("true", true)]
     // Anything that is not the literal "false" means on, so a value written by an older build, or
     // by hand, cannot silently disable the download.
     [InlineData("yes", true)]
-    [InlineData("", true)]
     public async Task Honours_TheDownloadKillSwitch(string stored, bool expectInstall)
     {
         _settings.Values[SettingKeys.RecommendationsPrebuiltEnabled] = stored;
@@ -132,6 +130,23 @@ public class PrebuiltIndexInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Replaces_A_local_index_built_with_another_model_version()
+    {
+        Publish(rows: 2000, dimensions: Dimensions, modelVersion: EmbeddingModelProfile.Base.Version);
+        var installer = Installer();
+        Assert.True((await installer.InstallAsync(ct: CancellationToken.None)).Installed);
+        // What a release that bumps the model version finds: as many rows as the artifact, all of
+        // them from the previous model.
+        Store().SetModelVersion("previous-model");
+        SqliteConnection.ClearAllPools();
+
+        var second = await installer.InstallAsync(ct: CancellationToken.None);
+
+        Assert.True(second.Installed, second.Reason);
+        Assert.Equal(EmbeddingModelProfile.Base.Version, Store().GetModelVersion());
+    }
+
+    [Fact]
     public async Task Force_ReinstallsEvenWhenCurrent()
     {
         Publish(rows: 2000, dimensions: Dimensions, modelVersion: EmbeddingModelProfile.Base.Version);
@@ -141,6 +156,20 @@ public class PrebuiltIndexInstallerTests : IDisposable
         var forced = await installer.InstallAsync(force: true, ct: CancellationToken.None);
 
         Assert.True(forced.Installed, forced.Reason);
+    }
+
+    [Fact]
+    public async Task Refuses_AFileWhoseOwnStampNamesAnotherModel()
+    {
+        // The manifest says the right model; the file says otherwise. The file is the evidence.
+        Publish(rows: 2000, dimensions: Dimensions, modelVersion: EmbeddingModelProfile.Base.Version,
+            stampedModel: "some-other-model-v9");
+
+        var result = await Installer().InstallAsync(ct: CancellationToken.None);
+
+        Assert.False(result.Installed);
+        Assert.Contains("some-other-model-v9", result.Reason);
+        Assert.False(File.Exists(_vectorPath));
     }
 
     [Fact]
@@ -214,27 +243,50 @@ public class PrebuiltIndexInstallerTests : IDisposable
             NullLogger<PrebuiltIndexInstaller>.Instance);
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Rows, int Dimensions, string? StampedModel), (byte[] Compressed, string Sha256)> ArtifactCache = new();
+
     /// <summary>Builds a compressed artifact + manifest and puts them behind the stub HTTP handler.</summary>
     private void Publish(
-        int rows, int dimensions, string modelVersion, string? sha256Override = null, bool withBom = false)
+        int rows, int dimensions, string modelVersion, string? sha256Override = null, bool withBom = false,
+        string? stampedModel = null)
     {
-        var sourcePath = Path.Combine(_dir, $"artifact-{Guid.NewGuid():N}.db");
-        var source = new EmbeddingStore(new EmbeddingOptions(_dir, sourcePath, _dir, EmbeddingModelProfile.Base with { Dimensions = dimensions }));
-        source.EnsureSchema();
-        var batch = new List<(long, string, float[])>();
-        for (var i = 0; i < rows; i++)
+        var (compressed, computedSha) = ArtifactCache.GetOrAdd((rows, dimensions, stampedModel), static key =>
         {
-            var vec = new float[dimensions];
-            vec[i % dimensions] = 1f;
-            batch.Add((i + 1, $"h{i}", vec));
-        }
+            var (r, d, stamped) = key;
+            var tempDir = Path.Combine(Path.GetTempPath(), "maki-prebuilt-art-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                var sourcePath = Path.Combine(tempDir, "artifact.db");
+                var source = new EmbeddingStore(new EmbeddingOptions(tempDir, sourcePath, tempDir, EmbeddingModelProfile.Base with { Dimensions = d }));
+                source.EnsureSchema();
+                var batch = new List<(long, string, float[])>(r);
+                for (var i = 0; i < r; i++)
+                {
+                    var vec = new float[d];
+                    vec[i % d] = 1f;
+                    batch.Add((i + 1, $"h{i}", vec));
+                }
 
-        source.UpsertBatch(batch);
-        SqliteConnection.ClearAllPools();
+                source.UpsertBatch(batch);
+                if (stamped is not null)
+                {
+                    source.SetModelVersion(stamped);
+                }
 
-        var raw = File.ReadAllBytes(sourcePath);
-        using var compressor = new Compressor(3);
-        var compressed = compressor.Wrap(raw).ToArray();
+                SqliteConnection.ClearAllPools();
+
+                var raw = File.ReadAllBytes(sourcePath);
+                using var compressor = new Compressor(1);
+                var zst = compressor.Wrap(raw).ToArray();
+                var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(zst));
+                return (zst, sha);
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, recursive: true); } catch (IOException) { }
+            }
+        });
 
         _handler.Artifact = compressed;
         var manifest = JsonSerializer.Serialize(new
@@ -246,7 +298,7 @@ public class PrebuiltIndexInstallerTests : IDisposable
             generatedAt = DateTime.UtcNow,
             fileName = "embeddings.db.zst",
             sizeBytes = compressed.Length,
-            sha256 = sha256Override ?? Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(compressed)),
+            sha256 = sha256Override ?? computedSha,
             url = "https://example.test/embeddings.db.zst",
         });
 

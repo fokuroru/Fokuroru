@@ -11,6 +11,56 @@ public interface IAppSettings
 
 public static class SettingKeys
 {
+    /// <summary>
+    /// Kill switch for the EASE channel (the "readers who finished X also finished Y" weight table,
+    /// <c>ease-table.db</c>), the same shape as <see cref="RecommendationsCoRead"/>: default on, no
+    /// UI, read per uncached request and folded into the pool cache key. Off means no download, no
+    /// load and no scoring.
+    /// </summary>
+    public const string RecommendationsEase = "recommendations.ease";
+
+    /// <summary>
+    /// The installer's own record of what it put on disk, never read back out of the file, so a
+    /// hand-placed table is replaced by the first download rather than mistaken for a current one.
+    /// </summary>
+    public const string RecommendationsEaseGeneratedAt = "recommendations.easegeneratedat";
+
+    /// <summary>Manifest the EASE table is downloaded from; blank means the default tag.</summary>
+    public const string RecommendationsEaseUrl = "recommendations.easeurl";
+
+    /// <summary>
+    /// Kill switch for the recommendation-only feel vectors (<c>feel-vectors.db</c>), default on.
+    /// Gates both the download and the series-page rail; folded into <c>SimilarSeriesService</c>'s
+    /// cache key.
+    /// </summary>
+    public const string RecommendationsFeelVectors = "recommendations.feelvectors";
+
+    /// <summary>The installer's own record of when the installed feel vectors were generated.</summary>
+    public const string RecommendationsFeelVectorsGeneratedAt = "recommendations.feelvectorsgeneratedat";
+
+    /// <summary>Manifest the feel vectors are downloaded from; blank means the default tag.</summary>
+    public const string RecommendationsFeelVectorsUrl = "recommendations.feelvectorsurl";
+
+    /// <summary>
+    /// Kill switch for the page-share penalty (<c>page-share.db</c>, how often each series lands on
+    /// a reader's Recommended page), the same shape as <see cref="RecommendationsEase"/>: default on,
+    /// no UI, read per uncached request and folded into the pool cache key. Off means no download,
+    /// no load and no penalty.
+    /// </summary>
+    public const string RecommendationsPageShare = "recommendations.pageshare";
+
+    /// <summary>The installer's record of when the installed feel-engine page-share table was generated.</summary>
+    public const string RecommendationsPageShareFeelGeneratedAt = "recommendations.pagesharefeelgeneratedat";
+
+    /// <summary>Manifest the feel engine's page-share table is downloaded from; blank means the default tag.</summary>
+    public const string RecommendationsPageShareFeelUrl = "recommendations.pagesharefeelurl";
+
+    /// <summary>The installer's record of what it put on disk, as for the EASE table.</summary>
+    public const string RecommendationsPageShareGeneratedAt = "recommendations.pagesharegeneratedat";
+
+    /// <summary>Manifest the page-share table is downloaded from; blank means the default tag.</summary>
+    public const string RecommendationsPageShareUrl = "recommendations.pageshareurl";
+
     /// <summary>"true" turns on server-side page enhancement (ONNX upscaling). Unset is off.</summary>
     public const string UpscalingEnabled = "library.upscaling.enabled";
 

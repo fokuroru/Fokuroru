@@ -15,6 +15,12 @@ public record TasteVectorManifest
 {
     [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; init; }
 
+    [JsonPropertyName("formatVersion")] public int? FormatVersion { get; init; }
+
+    [JsonPropertyName("bundleVersion")] public string? BundleVersion { get; init; }
+
+    [JsonPropertyName("reserveSpec")] public string? ReserveSpec { get; init; }
+
     [JsonPropertyName("itemCount")] public long ItemCount { get; init; }
 
     [JsonPropertyName("dimensions")] public int Dimensions { get; init; }
@@ -39,7 +45,7 @@ public record TasteVectorManifest
 
 /// <summary>
 /// <see cref="Reason"/> is a server message catalogue key, not display text; this project has no
-/// <c>ILocalizer</c> (see <c>CLAUDE.md</c>'s directory ownership), so the caller in <c>Maki.Api</c>
+/// <c>ILocalizer</c> (see <c>AGENTS.md</c>'s directory ownership), so the caller in <c>Maki.Api</c>
 /// renders it. <c>Install failed: {ex.Message}</c> is the one exception: it embeds a raw exception
 /// message and stays unconverted, same as every other site in this codebase that does that.
 /// </summary>
@@ -77,11 +83,15 @@ public class TasteVectorInstaller(
 {
     public const string HttpClientName = "taste-vectors";
 
+    private readonly SemaphoreSlim _installGate = new(1, 1);
+
     /// <summary>
     /// The schema this build understands. Bumped only when <c>item_vectors</c> changes shape in a
     /// way <see cref="VectorIndexCache"/> could not read; a newer artifact is refused, not half-read.
     /// </summary>
     public const int SupportedSchemaVersion = 1;
+
+    public const int SupportedFormatVersion = 1;
 
     /// <summary>A moving tag, so the manifest URL stays the same across republishes.</summary>
     public const string ReleaseTag = "taste-vectors-latest";
@@ -139,11 +149,12 @@ public class TasteVectorInstaller(
             return new TasteVectorResult(false, "install.tasteVectors.manifestMalformed");
         }
 
-        if (manifest.SchemaVersion > SupportedSchemaVersion)
+        if (manifest.SchemaVersion > SupportedSchemaVersion
+            || ArtifactChecks.IsManifestFormatNewer(manifest.FormatVersion, SupportedFormatVersion))
         {
             logger.LogInformation(
-                "Ignoring the published taste vectors: schema {Theirs}, this build reads {Ours}",
-                manifest.SchemaVersion, SupportedSchemaVersion);
+                "Ignoring the published taste vectors: schema {Theirs}/format {FormatTheirs}, this build reads {Ours}/{FormatOurs}",
+                manifest.SchemaVersion, manifest.FormatVersion ?? 1, SupportedSchemaVersion, SupportedFormatVersion);
             return new TasteVectorResult(false, "install.tasteVectors.schemaNewer");
         }
 
@@ -155,11 +166,11 @@ public class TasteVectorInstaller(
         // Checked from the manifest as well as from the file, so an evaluation build is not even
         // downloaded. The file-level check in ValidateStaged is the one that actually protects an
         // install, since a manifest can say anything.
-        if (IsFoldLimited(manifest.TrainingFold))
+        if (IsFoldLimited(manifest.TrainingFold) || ArtifactChecks.IsManifestReserveLimited(manifest.ReserveSpec))
         {
             logger.LogWarning(
-                "Refusing the published taste vectors: trained on folds '{Folds}', not the whole population",
-                manifest.TrainingFold);
+                "Refusing the published taste vectors: trained on folds '{Folds}' (reserve '{Reserve}'), not the whole population",
+                manifest.TrainingFold, manifest.ReserveSpec ?? "none");
             return new TasteVectorResult(false, "install.tasteVectors.evaluationBuild");
         }
 
@@ -170,6 +181,12 @@ public class TasteVectorInstaller(
 
         Directory.CreateDirectory(options.StagingDirectory);
         var staging = Path.Combine(options.StagingDirectory, "taste-vectors.db.partial");
+
+        if (!_installGate.Wait(0))
+        {
+            return new TasteVectorResult(false, "install.alreadyRunning");
+        }
+
         try
         {
             await DownloadAndDecompressAsync(client, manifest, staging, ct);
@@ -177,9 +194,9 @@ public class TasteVectorInstaller(
 
             // No SwapDatabaseAsync to call: the vectors live inside the index, so the file is moved
             // into place and the index dropped. The next request rebuilds it.
-            Directory.CreateDirectory(Path.GetDirectoryName(options.DatabasePath)!);
-            File.Move(staging, options.DatabasePath, overwrite: true);
-            index.Invalidate();
+            // Under the index's build lock, after any running build drains: a build reads this
+            // file, and moving over it mid-read fails on Windows.
+            await index.ReplaceLayerAsync(staging, options.DatabasePath, ct);
 
             await settings.SetAsync(
                 SettingKeys.RecommendationsTasteVectorsGeneratedAt,
@@ -197,6 +214,7 @@ public class TasteVectorInstaller(
         finally
         {
             TryDelete(staging);
+            _installGate.Release();
         }
     }
 
@@ -266,17 +284,10 @@ public class TasteVectorInstaller(
         // the same folder on the machine that builds this and is the likeliest mispublish. Refusing
         // it here does not undo a publish, but it stops every install that would otherwise have
         // downloaded and kept a copy.
-        using (var personal = conn.CreateCommand())
-        {
-            personal.CommandText =
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('user_entry', 'user_state', 'pending_user')";
-            if (personal.ExecuteScalar() is long found && found > 0)
-            {
-                throw new InvalidOperationException(
-                    "downloaded file holds per-user reading tables; this is the trainer's working "
-                    + "database, not an export, and it must not be distributed");
-            }
-        }
+        ArtifactChecks.RefusePerUserTables(conn, "trainer's");
+        ArtifactChecks.RequireIntegrity(conn, "file");
+        ArtifactChecks.RequireCompatibleFormat(conn, SupportedFormatVersion, "taste vectors");
+        ArtifactChecks.RefuseReservedBuild(conn, "taste vectors");
 
         using (var shape = conn.CreateCommand())
         {
@@ -316,7 +327,7 @@ public class TasteVectorInstaller(
         stats.CommandText = $"""
             SELECT COUNT(*),
                    COALESCE(SUM(CASE WHEN scale IS NULL OR NOT (scale > 0) THEN 1 ELSE 0 END), 0),
-                   COALESCE(SUM(CASE WHEN length(vec) != {dimensions} THEN 1 ELSE 0 END), 0)
+                   COALESCE(SUM(CASE WHEN vec IS NULL OR length(vec) != {dimensions} THEN 1 ELSE 0 END), 0)
             FROM item_vectors
             """;
         stats.CommandTimeout = 600;

@@ -24,7 +24,7 @@ public record EmbeddingOptions(
     /// </summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Embedding dimensionality — 768 for the base model. Follows <see cref="Model"/>.</summary>
+    /// <summary>Stored embedding dimensionality, 256 for the base model (its first 256 of 768). Follows <see cref="Model"/>.</summary>
     public int Dimensions => Model.Dimensions;
 
     /// <summary>Descriptions are truncated to this many tokens before embedding.</summary>
@@ -60,6 +60,13 @@ public record EmbeddingOptions(
     public int? BatchSizeOverride { get; init; }
 
     /// <summary>
+    /// Whether a CPU session loads the memory-mapped copy of the weights (<see cref="MappedEmbeddingModel"/>).
+    /// <c>MAKI_EMBED_MMAP=0</c> turns it off; the <c>init</c> setter is the test seam.
+    /// </summary>
+    public bool MapWeights { get; init; } =
+        !string.Equals(Environment.GetEnvironmentVariable("MAKI_EMBED_MMAP"), "0", StringComparison.Ordinal);
+
+    /// <summary>
     /// Part of every stored vector's content hash, so a change (new model, or a change to the
     /// embedded-text formula) invalidates the index and forces a one-time re-embed. Until it
     /// finishes, the table holds both widths; readers keep only rows matching <see cref="Dimensions"/>
@@ -74,13 +81,13 @@ public record EmbeddingOptions(
     /// Named for the precision, so int8 and fp32 copies of the same model coexist in one folder
     /// rather than the store finding a stale file at a shared path and skipping the download.
     /// Int8 keeps the bare <c>model.onnx</c>, so no existing install re-downloads anything.
-    /// </summary>
-    /// <summary>
+    /// <para>
     /// An external-data graph cannot be renamed. The .onnx records its weights file by literal name
     /// ("model.onnx_data") and ONNX Runtime resolves that relative to the .onnx, so saving the graph
     /// under a precision-suffixed name would leave it hunting for a companion that isn't there. Such
     /// models therefore keep their upstream file name, and get one folder per model anyway, so two
     /// precisions of the same one simply cannot coexist - which is fine, since nothing ships them.
+    /// </para>
     /// </summary>
     public string ModelFileName =>
         Model.ModelDataUrl is null

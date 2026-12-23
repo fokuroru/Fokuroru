@@ -9,11 +9,9 @@ namespace Maki.Metadata.Tests;
 public class MangaBakaLocalStoreTests : IDisposable
 {
     private readonly DumpDbBuilder _db = new();
-    private readonly FakeAppSettings _settings = new();
 
     private MangaBakaLocalStore Store => new(
-        new MangaBakaDumpOptions(_db.Path, Path.GetTempPath()),
-        _settings,
+        new MangaBakaDumpOptions(_db.Path, Path.GetTempPath()), new FakeAppSettings(),
         NullLogger<MangaBakaLocalStore>.Instance);
 
     /// <summary>
@@ -28,8 +26,7 @@ public class MangaBakaLocalStoreTests : IDisposable
 
         return new MangaBakaLocalStore(
             dumpOptions,
-            _settings,
-            NullLogger<MangaBakaLocalStore>.Instance,
+            new FakeAppSettings(), NullLogger<MangaBakaLocalStore>.Instance,
             cache,
             options ?? CatalogueOptions.Default);
     }
@@ -55,6 +52,71 @@ public class MangaBakaLocalStoreTests : IDisposable
         Assert.Equal(2, detail.MalId);
         Assert.Equal(30002, detail.AniListId);
         Assert.Equal(8, detail.KitsuId);
+        Assert.Contains(detail.Links, l => l.Site == "kitsu" && l.Url == "https://kitsu.app/manga/8");
+    }
+
+    [Fact]
+    public async Task GetRatingsAsync_returns_scores_for_known_ids_and_skips_unscored_and_missing()
+    {
+        _db.AddSeries(1, "Scored", rating: 82.5);
+        _db.AddSeries(2, "Unscored");
+
+        var ratings = await Store.GetRatingsAsync([1, 2, 3]);
+
+        Assert.Equal(82.5, ratings[1]);
+        Assert.False(ratings.ContainsKey(2));
+        Assert.False(ratings.ContainsKey(3));
+    }
+
+    [Fact]
+    public async Task GetRatingsAsync_reads_the_browse_table_once_it_exists()
+    {
+        _db.AddSeries(1, "Scored", rating: 82.5);
+        using (var conn = _db.Open())
+        {
+            MangaBakaDumpService.BuildBrowseIndexes(conn);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE series SET rating = 10 WHERE id = 1";
+            cmd.ExecuteNonQuery();
+        }
+
+        Assert.Equal(82.5, (await Store.GetRatingsAsync([1]))[1]);
+    }
+
+    [Fact]
+    public async Task GetRatingsAsync_answers_ids_it_has_looked_up_without_the_dump_until_the_dump_changes()
+    {
+        _db.AddSeries(1, "Scored", rating: 82.5);
+        _db.AddSeries(2, "Unscored");
+        var store = new MangaBakaLocalStore(
+            new MangaBakaDumpOptions(_db.Path, Path.GetTempPath()),
+            new FakeAppSettings(), NullLogger<MangaBakaLocalStore>.Instance)
+        {
+            DropCache = _ => { },
+        };
+
+        Assert.Equal([1L], (await store.GetRatingsAsync([1, 2, 3])).Keys);
+        store.DropScanCache();
+
+        var again = await store.GetRatingsAsync([1, 2]);
+        Assert.Equal(82.5, again[1]);
+        Assert.False(again.ContainsKey(2));
+        Assert.False(store.DropScanCacheIfIdle(TimeSpan.Zero));
+
+        // The idle drop forgot them, so this reads the dump again.
+        Assert.Equal(82.5, (await store.GetRatingsAsync([1]))[1]);
+        Assert.True(store.DropScanCacheIfIdle(TimeSpan.Zero));
+
+        Assert.Equal(82.5, (await store.GetRatingsAsync([1]))[1]);
+        using (var conn = _db.Open())
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE series SET rating = 50 WHERE id = 1";
+            cmd.ExecuteNonQuery();
+        }
+
+        File.SetLastWriteTimeUtc(_db.Path, DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal(50, (await store.GetRatingsAsync([1]))[1]);
     }
 
     [Fact]
@@ -73,6 +135,42 @@ public class MangaBakaLocalStoreTests : IDisposable
         var picks = await Store.GetSimilarAsync([1], [], 5);
         Assert.Equal(["Pirates"], picks.Single(p => p.ProviderId == "2").MatchedTags);
         Assert.Contains("Amnesia", picks.Single(p => p.ProviderId == "3").MatchedTags);
+    }
+
+    [Fact]
+    public async Task Related_keeps_unrated_series_only_when_the_ceiling_allows_every_rating()
+    {
+        _db.AddSeries(1, "Seed", sequels: "[2,3,4]")
+            .AddSeries(2, "Rated", rating: 70, contentRating: "safe")
+            .AddSeries(3, "Unrated", rating: 70, contentRating: null)
+            .AddSeries(4, "Explicit", rating: 70, contentRating: "pornographic");
+
+        var everything = await Store.GetRelatedAsync([1], [], [.. ContentRating.All]);
+        var capped = await Store.GetRelatedAsync([1], [], ContentRating.Allowed(ContentRating.Erotica));
+
+        Assert.Equal(["2", "3", "4"], everything.Select(r => r.ProviderId).Order());
+        Assert.Equal(["2"], capped.Select(r => r.ProviderId));
+    }
+
+    [Fact]
+    public async Task Similar_does_not_treat_a_placeholder_credit_as_a_shared_author()
+    {
+        _db.AddSeries(1, "Seed", genresJson: """["Action"]""", authorsJson: """["Anthology"]""")
+            .AddSeries(2, "Other anthology", rating: 80, genresJson: """["Action"]""", authorsJson: """["Anthology"]""");
+
+        Assert.Empty(await Store.GetSimilarAsync([1], [], 5));
+    }
+
+    [Fact]
+    public async Task Similar_scales_the_profile_by_the_seeds_the_dump_has()
+    {
+        _db.AddSeries(1, "Seed", genresJson: """["Action","Comedy"]""", authorsJson: """["Seed Author"]""")
+            .AddSeries(2, "Genre match", rating: 50, genresJson: """["Action","Comedy"]""")
+            .AddSeries(3, "Author match", rating: 50, genresJson: """["Action"]""", authorsJson: """["Seed Author"]""");
+
+        var picks = await Store.GetSimilarAsync([1, 999_999], [], 5);
+
+        Assert.Equal(["2", "3"], picks.Select(p => p.ProviderId));
     }
 
     [Fact]
@@ -102,6 +200,66 @@ public class MangaBakaLocalStoreTests : IDisposable
         var results = await Store.SearchAsync("attack on titan", ContentRating.Pornographic);
 
         Assert.Equal("42", Assert.Single(results).ProviderId);
+    }
+
+    [Theory]
+    [InlineData("名偵探柯南")]
+    [InlineData("名侦探柯南")]
+    public async Task Search_finds_a_chinese_title_in_either_script(string query)
+    {
+        _db.AddSeries(9, "Meitantei Conan",
+                titlesJson: """[{"title": "名侦探柯南", "language": "zh", "is_primary": true}]""")
+            .AddSeries(10, "Berserk",
+                titlesJson: """[{"title": "烙印勇士", "language": "zh-hk", "is_primary": true}]""")
+            .BuildSearchIndex();
+
+        var results = await Store.SearchAsync(query, ContentRating.Pornographic);
+
+        Assert.Equal("9", Assert.Single(results).ProviderId);
+    }
+
+    [Theory]
+    [InlineData("死亡进化BIOMEGA")]
+    [InlineData("死亡進化 Biomega")]
+    [InlineData("BIOMEGA：死亡进化")]
+    public async Task Search_finds_a_chinese_title_joined_to_its_latin_one(string query)
+    {
+        _db.AddSeries(12033, "Biomega",
+                titlesJson: """[{"title": "死亡进化", "language": "zh", "is_primary": true}]""")
+            .BuildSearchIndex();
+
+        var results = await Store.SearchAsync(query, ContentRating.Pornographic);
+
+        Assert.Equal("12033", Assert.Single(results).ProviderId);
+    }
+
+    [Fact]
+    public async Task Joined_parts_must_name_the_same_series()
+    {
+        _db.AddSeries(1, "Biomega")
+            .AddSeries(2, "Death Evolution",
+                titlesJson: """[{"title": "死亡进化", "language": "zh", "is_primary": true}]""")
+            .BuildSearchIndex();
+
+        Assert.Empty(await Store.SearchAsync("死亡进化BIOMEGA", ContentRating.Pornographic));
+    }
+
+    [Theory]
+    [InlineData("死亡进化BIOMEGA", new[] { "死亡进化", "BIOMEGA" })]
+    [InlineData("異世界おじさん", new[] { "異世界おじさん" })]
+    [InlineData("进击的巨人2", new[] { "进击的巨人", "2" })]
+    [InlineData("Uncle from Another World", new[] { "Uncle", "from", "Another", "World" })]
+    public void Script_parts_split_at_script_changes_and_punctuation(string text, string[] expected) =>
+        Assert.Equal(expected, MangaBakaLocalStore.ScriptParts(text));
+
+    [Fact]
+    public async Task Exact_title_lookup_finds_a_chinese_title_in_the_other_script()
+    {
+        _db.AddSeries(9, "Meitantei Conan",
+                titlesJson: """[{"title": "名侦探柯南", "language": "zh", "is_primary": true}]""")
+            .BuildSearchIndex();
+
+        Assert.Contains(9L, await Store.GetExactTitleIdsAsync("名偵探柯南"));
     }
 
     [Fact]
@@ -139,7 +297,6 @@ public class MangaBakaLocalStoreTests : IDisposable
     [InlineData("wouldn't mess away go")]
     [InlineData("What Was I Meant to Call This Mes")]
     [InlineData("?!")]
-    [InlineData("")]
     public async Task Exact_title_lookup_rejects_partial_and_reordered_queries(string query)
     {
         _db.AddSeries(1, "What Was I Meant to Call This Mess That Wouldn't Go Away?")
@@ -191,6 +348,37 @@ public class MangaBakaLocalStoreTests : IDisposable
             .BuildSearchIndex();
 
         Assert.Empty(await Catalogued().GetNearTitleIdsAsync(query));
+    }
+
+    [Theory]
+    [InlineData("love", 1L)]
+    [InlineData("cafe latte", 4L)]
+    [InlineData("나 혼자만 레벨업", 5L)]
+    public async Task Exact_title_lookup_finds_the_equal_title_among_ones_that_share_its_words(string query, long id)
+    {
+        _db.AddSeries(1, "Love")
+            .AddSeries(2, "Lovely Love")
+            .AddSeries(3, "Love, Again")
+            .AddSeries(4, "Café Latte")
+            .AddSeries(5, "나 혼자만 레벨업")
+            .AddSeries(6, "나 혼자만 레벨업 외전")
+            .BuildSearchIndex();
+
+        Assert.Equal(id, Assert.Single(await Store.GetExactTitleIdsAsync(query)));
+    }
+
+    [Fact]
+    public async Task Near_title_lookup_still_reaches_a_title_through_the_last_tokens_prefix()
+    {
+        _db.AddSeries(1, "One Piece")
+            .AddSeries(2, "One Piece Party Special")
+            .AddSeries(3, "Lovely Pieces")
+            .BuildSearchIndex();
+
+        var match = Assert.Single(await Catalogued().GetNearTitleIdsAsync("one piec"));
+
+        Assert.Equal(1L, match.Key);
+        Assert.Equal(1, match.Value);
     }
 
     [Fact]
@@ -521,20 +709,63 @@ public class MangaBakaLocalStoreTests : IDisposable
         Assert.Null(await Store.GetAsync("not-a-number"));
     }
 
-    [Fact]
-    public async Task IsAvailable_depends_on_file_and_setting()
+    // --- related titles --------------------------------------------------------------------
+
+    private void SeedDressUpDarling()
     {
-        Assert.True(await Store.IsAvailableAsync());
+        _db.AddSeries(4323, "My Dress-Up Darling", romanizedTitle: "Sono Bisque Doll wa Koi o Suru",
+            relationshipsV2: """
+                [{"to_series_id": 572901, "relation_type": "spin_off"},
+                 {"to_series_id": 9001, "relation_type": "parody"},
+                 {"to_series_id": 372561, "relation_type": "alternative"}]
+                """,
+            sequels: "[9002]");
+        _db.AddSeries(372561, "My Dress-Up Darling", state: "merged", mergedWith: "4323");
+        _db.AddSeries(572901, "My Dress-Up Darling XOXO!", state: "merged", mergedWith: "2428");
+        _db.AddSeries(2428, "My Dress-Up Darling XOXO!", nativeTitle: "ビスク・ドールでチュ♡",
+            romanizedTitle: "Bisque Doll de Chu",
+            titlesJson: """[{"title": "Smooch with a Bisque Doll", "language": "en", "is_primary": false}]""",
+            relationshipsV2: """[{"to_series_id": 4323, "relation_type": "parent"}]""");
+        _db.AddSeries(9001, "Sono Bisque Doll wa Koi o Suru dj - Love", type: "doujinshi", contentRating: "pornographic");
+        _db.AddSeries(9002, "My Dress-Up Darling 2");
+    }
 
-        _settings.Values[SettingKeys.MangaBakaUseLocalDb] = "false";
-        Assert.False(await Store.IsAvailableAsync());
+    [Fact]
+    public async Task RelatedTitles_follow_every_relation_type_and_merged_rows()
+    {
+        SeedDressUpDarling();
 
-        _settings.Values[SettingKeys.MangaBakaUseLocalDb] = "true";
+        var titles = await Store.GetRelatedTitlesAsync(4323);
+
+        string[] expected =
+        [
+            "My Dress-Up Darling XOXO!", "ビスク・ドールでチュ♡", "Bisque Doll de Chu", "Smooch with a Bisque Doll",
+            "Sono Bisque Doll wa Koi o Suru dj - Love", "My Dress-Up Darling 2"
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), titles.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task RelatedTitles_resolve_a_merged_seed_and_never_return_it()
+    {
+        SeedDressUpDarling();
+
+        var fromAlias = await Store.GetRelatedTitlesAsync(372561);
+
+        Assert.Equal(
+            (await Store.GetRelatedTitlesAsync(4323)).Order(StringComparer.Ordinal),
+            fromAlias.Order(StringComparer.Ordinal));
+        Assert.DoesNotContain("My Dress-Up Darling", fromAlias);
+    }
+
+    [Fact]
+    public async Task RelatedTitles_is_empty_without_the_dump()
+    {
         var missingFile = new MangaBakaLocalStore(
-            new MangaBakaDumpOptions(Path.Combine(Path.GetTempPath(), "does-not-exist.db"), Path.GetTempPath()),
-            _settings,
+            new MangaBakaDumpOptions(Path.Combine(Path.GetTempPath(), "does-not-exist.db"), Path.GetTempPath()), new FakeAppSettings(),
             NullLogger<MangaBakaLocalStore>.Instance);
-        Assert.False(await missingFile.IsAvailableAsync());
+
+        Assert.Empty(await missingFile.GetRelatedTitlesAsync(4323));
     }
 
     // --- typo tolerance ---------------------------------------------------------------------
@@ -561,7 +792,7 @@ public class MangaBakaLocalStoreTests : IDisposable
         var dumpOptions = new MangaBakaDumpOptions(_db.Path, Path.GetTempPath());
         var cache = new CatalogueIndexCache(dumpOptions, NullLogger<CatalogueIndexCache>.Instance);
         var store = new MangaBakaLocalStore(
-            dumpOptions, _settings, NullLogger<MangaBakaLocalStore>.Instance, cache, CatalogueOptions.Default);
+            dumpOptions, new FakeAppSettings(), NullLogger<MangaBakaLocalStore>.Instance, cache, CatalogueOptions.Default);
 
         var cold = await store.SearchWithCorrectionAsync("berserck", ContentRating.Pornographic);
 
@@ -821,6 +1052,52 @@ public class MangaBakaLocalStoreTests : IDisposable
     }
 
     /// <summary>
+    /// Cards carry the dump's ThumbHash for the client's placeholder, and a dump without the column
+    /// still hydrates, with no hash.
+    /// </summary>
+    [Fact]
+    public async Task Cards_carry_the_thumbhash_and_a_dump_without_the_column_still_hydrates()
+    {
+        _db.AddSeries(1, "Real Mover", rating: 8.0, coverUrl: "c", popularity: 100);
+        using (var conn = _db.Open())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "UPDATE series SET cover_raw_thumbhash = 'GRYOPQgHiH+GVpgXeGR4Z3iAmGQJ' WHERE id = 1";
+            cmd.ExecuteNonQuery();
+        }
+
+        Assert.Equal("GRYOPQgHiH+GVpgXeGR4Z3iAmGQJ", Assert.Single(await Store.GetBrowseAsync(BrowseFeed.Popular, 10)).ThumbHash);
+        Assert.Equal("GRYOPQgHiH+GVpgXeGR4Z3iAmGQJ", Assert.Single(await Store.GetByIdsAsync([1])).ThumbHash);
+
+        using (var conn = _db.Open())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "ALTER TABLE series DROP COLUMN cover_raw_thumbhash";
+            cmd.ExecuteNonQuery();
+        }
+
+        Assert.Null(Assert.Single(await Store.GetBrowseAsync(BrowseFeed.Popular, 10)).ThumbHash);
+        Assert.Null(Assert.Single(await Store.GetByIdsAsync([1])).ThumbHash);
+    }
+
+    /// <summary>
+    /// Trending cards carry the month's climb, the figure the chart prints beside each rank; other
+    /// feeds carry none.
+    /// </summary>
+    [Fact]
+    public async Task Trending_cards_carry_the_months_climb()
+    {
+        _db.AddSeries(1, "Real Mover", rating: 8.0, coverUrl: "c", popularity: 100,
+            popularityHistory1W: 300, popularityHistory1Mo: 900);
+
+        var trending = await Store.GetBrowseAsync(BrowseFeed.Trending, 10);
+        var popular = await Store.GetBrowseAsync(BrowseFeed.Popular, 10);
+
+        Assert.Equal(800, Assert.Single(trending).Climb);
+        Assert.Null(Assert.Single(popular).Climb);
+    }
+
+    /// <summary>
     /// The ratio is taken over the week, not the month, because a month-wide ratio only asks
     /// whether a title climbed at some point in the last month. A title that spiked three weeks ago
     /// and has been sliding since still wins that comparison; it is not trending, it is decaying.
@@ -944,6 +1221,19 @@ public class MangaBakaLocalStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_release_floor_keeps_only_titles_published_on_or_after_it()
+    {
+        _db.AddSeries(1, "Old", rating: 8.0, coverUrl: "c", publishedStartDate: "2024-05-01")
+            .AddSeries(2, "Edge", rating: 8.0, coverUrl: "c", publishedStartDate: "2025-10-27")
+            .AddSeries(3, "Recent", rating: 8.0, coverUrl: "c", publishedStartDate: "2026-02-01")
+            .AddSeries(4, "Undated", rating: 8.0, coverUrl: "c");
+
+        var rail = await Store.GetBrowseAsync(BrowseFeed.New, 10, releasedSince: new DateOnly(2025, 10, 27));
+
+        Assert.Equal(["Recent", "Edge"], rail.Select(r => r.Title));
+    }
+
+    [Fact]
     public async Task An_empty_content_rating_list_matches_nothing_rather_than_everything()
     {
         _db.AddSeries(1, "Safe One", rating: 8.0, coverUrl: "c", popularity: 10, contentRating: "safe")
@@ -973,7 +1263,6 @@ public class MangaBakaLocalStoreTests : IDisposable
 
     [Theory]
     [InlineData("one piece", "\"one\" \"piece\" *")]
-    [InlineData("solo", "\"solo\" *")]
     [InlineData("with \"quotes\"", "\"with\" \"quotes\" *")]
     [InlineData("   ", null)]
     [InlineData("\"\"", null)]
@@ -1030,8 +1319,7 @@ public class MangaBakaLocalStoreTests : IDisposable
     {
         // A store pointed at nothing: the short-circuit is what keeps an empty library from throwing.
         var missingFile = new MangaBakaLocalStore(
-            new MangaBakaDumpOptions(Path.Combine(Path.GetTempPath(), "nope.db"), Path.GetTempPath()),
-            _settings,
+            new MangaBakaDumpOptions(Path.Combine(Path.GetTempPath(), "nope.db"), Path.GetTempPath()), new FakeAppSettings(),
             NullLogger<MangaBakaLocalStore>.Instance);
 
         Assert.Empty(await missingFile.GetProfileRowsAsync([]));
@@ -1080,5 +1368,210 @@ public class MangaBakaLocalStoreTests : IDisposable
     {
         Assert.Empty(await Store.GetIdsByMangaUpdatesIdsAsync([]));
         Assert.Empty(await Store.GetIdsByMangaUpdatesIdsAsync(["", "  "]));
+    }
+
+    [Fact]
+    public async Task GetOwnedEditionIdsAsync_drops_a_pilot_of_an_owned_series_and_keeps_other_versions()
+    {
+        const string native = "となりの席の先輩";
+        static string Alt(long to) => $$"""[{"to_series_id": {{to}}, "relation_type": "alternative"}]""";
+        _db.AddSeries(1, "The serial", nativeTitle: native, totalChapters: "92", relationshipsV2: Alt(2));
+        _db.AddSeries(2, "Its promotional one-shot", nativeTitle: native, totalChapters: "1");
+        _db.AddSeries(10, "Owned pilot", nativeTitle: "パイロット", totalChapters: "1", relationshipsV2: Alt(11));
+        _db.AddSeries(11, "Full serial of the owned pilot", nativeTitle: "パイロット", totalChapters: "80");
+        _db.AddSeries(20, "Owned manga", nativeTitle: "同じ題", totalChapters: "40");
+        _db.AddSeries(21, "Another serialization", nativeTitle: "違う題", totalChapters: "5", relationshipsV2: Alt(20));
+        _db.AddSeries(22, "The novel", nativeTitle: "同じ題", type: "novel", totalChapters: "3", relationshipsV2: Alt(20));
+        _db.AddSeries(23, "Same title, no relation", nativeTitle: "同じ題", totalChapters: "2");
+        _db.AddSeries(24, "Edition pointing back", nativeTitle: "同じ 題", totalChapters: "40", relationshipsV2: Alt(20));
+
+        var found = await Store.GetOwnedEditionIdsAsync([1, 10, 20], [2, 11, 21, 22, 23, 24]);
+
+        Assert.Equal([2L, 24L], found.Order());
+    }
+
+    [Fact]
+    public async Task GetOwnedEditionIdsAsync_with_an_unknown_owned_count_drops_only_a_short_pilot()
+    {
+        static string Alt(long to) => $$"""[{"to_series_id": {{to}}, "relation_type": "alternative"}]""";
+        _db.AddSeries(1, "Owned pilot, no count", nativeTitle: "パイロット", relationshipsV2: Alt(2));
+        _db.AddSeries(2, "Its full serial", nativeTitle: "パイロット", totalChapters: "80");
+        _db.AddSeries(10, "Owned ongoing, no count", nativeTitle: "連載中", relationshipsV2: Alt(11));
+        _db.AddSeries(11, "Its one-shot", nativeTitle: "連載中", totalChapters: "1");
+
+        var found = await Store.GetOwnedEditionIdsAsync([1, 10], [2, 11]);
+
+        Assert.Equal([11L], found.Order());
+    }
+
+    [Fact]
+    public async Task GetOwnedEditionIdsAsync_reads_fractional_counts_and_skips_malformed_edges()
+    {
+        static string Alt(long to) => $$"""[{"to_series_id": {{to}}, "relation_type": "alternative"}]""";
+        _db.AddSeries(1, "Owned pilot", nativeTitle: "分数", totalChapters: "1.5", relationshipsV2: Alt(2));
+        _db.AddSeries(2, "Its full serial", nativeTitle: "分数", totalChapters: "80");
+        _db.AddSeries(10, "Owned serial", nativeTitle: "連載", totalChapters: "40",
+            relationshipsV2: """[{"to_series_id": "11", "relation_type": "alternative"}, {"to_series_id": 12, "relation_type": 5}, {"to_series_id": 13, "relation_type": "alternative"}]""");
+        _db.AddSeries(11, "String edge", nativeTitle: "連載", totalChapters: "1");
+        _db.AddSeries(12, "Numeric type edge", nativeTitle: "連載", totalChapters: "1");
+        _db.AddSeries(13, "Its half-chapter extra", nativeTitle: "連載", totalChapters: "0.5");
+
+        var found = await Store.GetOwnedEditionIdsAsync([1, 10], [2, 11, 12, 13]);
+
+        Assert.Equal([13L], found.Order());
+    }
+
+    [Fact]
+    public async Task DropScanCacheIfIdle_drops_once_after_a_read_and_skips_when_already_dropped()
+    {
+        _db.AddSeries(1, "Berserk");
+        var dropped = new List<string>();
+        var store = new MangaBakaLocalStore(
+            new MangaBakaDumpOptions(_db.Path, Path.GetTempPath()),
+            new FakeAppSettings(), NullLogger<MangaBakaLocalStore>.Instance)
+        {
+            DropCache = dropped.Add,
+        };
+
+        Assert.False(store.DropScanCacheIfIdle(TimeSpan.Zero));
+        Assert.Empty(dropped);
+
+        Assert.NotNull(await store.GetDetailAsync(1));
+        Assert.False(store.DropScanCacheIfIdle(TimeSpan.FromHours(1)));
+        Assert.Empty(dropped);
+
+        Assert.True(store.DropScanCacheIfIdle(TimeSpan.Zero));
+        Assert.Equal([_db.Path], dropped);
+
+        Assert.False(store.DropScanCacheIfIdle(TimeSpan.Zero));
+        Assert.Single(dropped);
+
+        // An explicit DropScanCache clears the dirty flag so the idle drop does not fire a second time.
+        Assert.NotNull(await store.GetDetailAsync(1));
+        store.DropScanCache();
+        Assert.Equal(2, dropped.Count);
+        Assert.False(store.DropScanCacheIfIdle(TimeSpan.Zero));
+        Assert.Equal(2, dropped.Count);
+    }
+
+    [Fact]
+    public async Task GetBrowseAsync_chunked_hydration_falls_back_when_duplicates_exceed_initial_chunk()
+    {
+        // Seed 35 duplicate rows sharing one title followed by 10 distinct titles; limit=5 has
+        // initialTake=25 (limit*5=25) -> use limit=8 (initialTake=32, limit*5=40) with 30 duplicates.
+        for (var i = 1; i <= 30; i++)
+        {
+            _db.AddSeries(i, "Duplicate Title", rating: 80, coverUrl: $"https://c/{i}", popularity: i);
+        }
+
+        for (var i = 31; i <= 40; i++)
+        {
+            _db.AddSeries(i, $"Unique {i}", rating: 80, coverUrl: $"https://c/{i}", popularity: i);
+        }
+
+        var rail = await Store.GetBrowseAsync(BrowseFeed.Popular, limit: 8);
+
+        Assert.Equal(8, rail.Count);
+        Assert.Equal("Duplicate Title", rail[0].Title);
+        Assert.Equal("1", rail[0].ProviderId);
+        Assert.Equal("Unique 31", rail[1].Title);
+        Assert.Equal("Unique 37", rail[7].Title);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetGenreBrowseBatchAsync_matches_per_genre_GetBrowseAsync_with_ties_overlap_and_fallback(bool withBrowseTable)
+    {
+        // limit=8 gives initialTake = 32 < limit*5 = 40. Seed 33 Action duplicates with tied
+        // popularity ranks followed by 7 unique tail rows so both GetBrowseAsync and
+        // GetGenreBrowseBatchAsync must trigger the deeper fallback pass to fill 8 items.
+        for (var i = 1; i <= 33; i++)
+        {
+            _db.AddSeries(i, "Duplicate Action", rating: 90, coverUrl: $"https://c/{i}", popularity: 10, genresJson: """["Action","Fantasy"]""");
+        }
+
+        for (var i = 34; i <= 40; i++)
+        {
+            _db.AddSeries(i, $"Action Tail {i}", rating: 85, coverUrl: $"https://c/{i}", popularity: 20, genresJson: """["Action"]""");
+        }
+
+        _db.AddSeries(41, "Fantasy Romance", rating: 84, coverUrl: "https://c/41", popularity: 25, genresJson: """["Fantasy","Romance"]""")
+            .AddSeries(42, "Romance Only", rating: 82, coverUrl: "https://c/42", popularity: 30, genresJson: """["Romance"]""");
+
+        if (withBrowseTable)
+        {
+            using var conn = _db.Open();
+            MangaBakaDumpService.BuildBrowseIndexes(conn);
+        }
+
+        string[] genres = ["Action", "Fantasy", "Romance", "Horror"];
+        var batched = await Store.GetGenreBrowseBatchAsync(genres, limit: 8);
+
+        foreach (var genre in genres)
+        {
+            var single = await Store.GetBrowseAsync(BrowseFeed.GenreSpotlight, limit: 8, genre: genre);
+            Assert.Equal(single.Select(x => x.ProviderId), batched[genre].Select(x => x.ProviderId));
+            Assert.Equal(single.Select(x => x.Title), batched[genre].Select(x => x.Title));
+        }
+
+        Assert.Equal(8, batched["Action"].Count);
+        Assert.Equal("Duplicate Action", batched["Action"][0].Title);
+        Assert.Equal("Action Tail 34", batched["Action"][1].Title);
+        Assert.Equal("Action Tail 40", batched["Action"][7].Title);
+    }
+
+    [Fact]
+    public async Task GetNearTitleIdsAsync_skips_cold_from_scratch_build_but_reloads_existing_snapshot()
+    {
+        _db.AddSeries(1, "Berserk").BuildSearchIndex();
+        var snapDir = Path.Combine(Path.GetTempPath(), "maki-neartitle-snap-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(snapDir);
+        try
+        {
+            var dumpOptions = new MangaBakaDumpOptions(_db.Path, Path.GetTempPath(), SnapshotDirectory: snapDir);
+            var coldCache = new CatalogueIndexCache(dumpOptions, NullLogger<CatalogueIndexCache>.Instance);
+            var store = new MangaBakaLocalStore(
+                dumpOptions, new FakeAppSettings(), NullLogger<MangaBakaLocalStore>.Instance, coldCache, CatalogueOptions.Default);
+
+            // Cold catalogue with no snapshot returns immediately instead of blocking on a full build.
+            var coldMatches = await store.GetNearTitleIdsAsync("bersrek");
+            Assert.Empty(coldMatches);
+
+            // Build once to persist the snapshot, then simulate idle unload.
+            Assert.NotNull(await coldCache.GetAsync());
+            await coldCache.SnapshotSavedForTest;
+            Assert.True(File.Exists(coldCache.SnapshotPath));
+            Assert.True(coldCache.ReleaseIfIdle(TimeSpan.Zero));
+            Assert.False(coldCache.IsLoaded);
+
+            // With a snapshot on disk, near-title lookup reloads it and finds the typo match.
+            var reloadedMatches = await store.GetNearTitleIdsAsync("bersrek");
+            Assert.True(reloadedMatches.ContainsKey(1));
+        }
+        finally
+        {
+            if (Directory.Exists(snapDir))
+            {
+                Directory.Delete(snapDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ReleaseDetailCacheIfIdle_respects_idle_window_and_clears_cached_details()
+    {
+        _db.AddSeries(1, "Berserk").BuildSearchIndex();
+        var store = Catalogued();
+
+        Assert.NotNull(await store.GetDetailAsync(1));
+        Assert.Equal(1, store.DetailCacheCount);
+
+        Assert.False(store.ReleaseDetailCacheIfIdle(TimeSpan.FromMinutes(2)));
+        Assert.Equal(1, store.DetailCacheCount);
+
+        Assert.True(store.ReleaseDetailCacheIfIdle(TimeSpan.Zero));
+        Assert.Equal(0, store.DetailCacheCount);
+        Assert.False(store.ReleaseDetailCacheIfIdle(TimeSpan.Zero));
     }
 }

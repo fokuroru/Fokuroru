@@ -19,7 +19,7 @@ public static class TagMath
     public const byte Defining = 3;
     public const byte Core = 4;
 
-    private const int EntrySize = 5; // int32 id + byte class
+    internal const int EntrySize = 5; // int32 id + byte class
 
     public static byte ClassOf(string? weight) => weight switch
     {
@@ -30,7 +30,6 @@ public static class TagMath
         _ => Unweighted,
     };
 
-    /// <summary>Numeric strength of a weight class. Tunable without touching stored blobs.</summary>
     /// <summary>
     /// The <c>name_path</c> roots that describe what a story <em>is</em>, as opposed to what its
     /// cast looks like. Taken straight from MangaBaka's own taxonomy rather than invented here:
@@ -117,6 +116,7 @@ public static class TagMath
         return formatBoost != 1.0 && FormatCategories.Contains(category) ? formatBoost : 1.0;
     }
 
+    /// <summary>Numeric strength of a weight class. Tunable without touching stored blobs.</summary>
     public static double ClassWeight(byte cls) => cls switch
     {
         Core => 1.0,
@@ -138,9 +138,9 @@ public static class TagMath
         return blob;
     }
 
-    public static IReadOnlyList<(int Id, byte Class)> Unpack(byte[]? blob)
+    public static IReadOnlyList<(int Id, byte Class)> Unpack(ReadOnlySpan<byte> blob)
     {
-        if (blob is null || blob.Length == 0 || blob.Length % EntrySize != 0)
+        if (blob.Length == 0 || blob.Length % EntrySize != 0)
         {
             return [];
         }
@@ -148,7 +148,7 @@ public static class TagMath
         var tags = new List<(int, byte)>(blob.Length / EntrySize);
         for (var i = 0; i < blob.Length; i += EntrySize)
         {
-            tags.Add((BinaryPrimitives.ReadInt32LittleEndian(blob.AsSpan(i)), blob[i + 4]));
+            tags.Add((BinaryPrimitives.ReadInt32LittleEndian(blob[i..]), blob[i + 4]));
         }
 
         return tags;
@@ -159,9 +159,9 @@ public static class TagMath
     /// tag filter: each selected tag name maps to a group of vocab ids (casing variants),
     /// and a candidate must carry all selected tags. Null/empty blob matches nothing.
     /// </summary>
-    public static bool ContainsAll(byte[]? blob, IReadOnlyList<int[]> idGroups)
+    public static bool ContainsAll(ReadOnlySpan<byte> blob, IReadOnlyList<int[]> idGroups)
     {
-        if (blob is null || blob.Length == 0 || blob.Length % EntrySize != 0)
+        if (blob.Length == 0 || blob.Length % EntrySize != 0)
         {
             return false;
         }
@@ -171,7 +171,7 @@ public static class TagMath
             var found = false;
             for (var i = 0; i + EntrySize <= blob.Length && !found; i += EntrySize)
             {
-                var id = BinaryPrimitives.ReadInt32LittleEndian(blob.AsSpan(i));
+                var id = BinaryPrimitives.ReadInt32LittleEndian(blob[i..]);
                 for (var g = 0; g < group.Length; g++)
                 {
                     if (group[g] == id)
@@ -191,13 +191,34 @@ public static class TagMath
         return true;
     }
 
+    /// <summary>The highest class among the blob's entries in <paramref name="sortedIds"/>, or -1.</summary>
+    public static int MaxClassOf(ReadOnlySpan<byte> blob, int[] sortedIds)
+    {
+        if (blob.Length % EntrySize != 0)
+        {
+            return -1;
+        }
+
+        var best = -1;
+        for (var i = 0; i + EntrySize <= blob.Length; i += EntrySize)
+        {
+            if (blob[i + 4] > best &&
+                Array.BinarySearch(sortedIds, BinaryPrimitives.ReadInt32LittleEndian(blob[i..])) >= 0)
+            {
+                best = blob[i + 4];
+            }
+        }
+
+        return best;
+    }
+
     /// <summary>
     /// True when the packed blob carries any of <paramref name="sortedIds"/> at
     /// <paramref name="minClass"/> or above. The ids must be sorted; a subtree can run to hundreds.
     /// </summary>
-    public static bool ContainsAny(byte[]? blob, int[] sortedIds, byte minClass)
+    public static bool ContainsAny(ReadOnlySpan<byte> blob, int[] sortedIds, byte minClass)
     {
-        if (blob is null || blob.Length % EntrySize != 0)
+        if (blob.Length % EntrySize != 0)
         {
             return false;
         }
@@ -205,7 +226,7 @@ public static class TagMath
         for (var i = 0; i + EntrySize <= blob.Length; i += EntrySize)
         {
             if (blob[i + 4] >= minClass &&
-                Array.BinarySearch(sortedIds, BinaryPrimitives.ReadInt32LittleEndian(blob.AsSpan(i))) >= 0)
+                Array.BinarySearch(sortedIds, BinaryPrimitives.ReadInt32LittleEndian(blob[i..])) >= 0)
             {
                 return true;
             }
@@ -623,11 +644,11 @@ public static class TagMath
     /// its share of the dot product (unsorted) so the UI can rank matches by contribution.
     /// </summary>
     public static double Score(
-        byte[]? candidateBlob, Profile profile, Func<int, double> idf,
+        ReadOnlySpan<byte> candidateBlob, Profile profile, Func<int, double> idf,
         List<(int Id, double Contribution)>? matched = null, double candidateNormPower = 1.0,
         Func<int, double>? categoryWeight = null, TagTree? tree = null)
     {
-        if (candidateBlob is null || candidateBlob.Length % EntrySize != 0 || profile.IsEmpty)
+        if (candidateBlob.Length % EntrySize != 0 || profile.IsEmpty)
         {
             return 0;
         }
@@ -642,7 +663,7 @@ public static class TagMath
         var candNormSq = 0.0;
         for (var i = 0; i + EntrySize <= candidateBlob.Length; i += EntrySize)
         {
-            var id = BinaryPrimitives.ReadInt32LittleEndian(candidateBlob.AsSpan(i));
+            var id = BinaryPrimitives.ReadInt32LittleEndian(candidateBlob[i..]);
             // Applied to both sides, so this stays a cosine in a consistently reweighted space. On
             // the profile alone it would tilt the numerator while leaving candidate norms in the old
             // space, which is the asymmetry that made profile sharpening reward sparse candidates.
@@ -676,6 +697,229 @@ public static class TagMath
     }
 
     /// <summary>
+    /// Precomputed flat-array IDF and category weights for <see cref="Score(ReadOnlySpan{byte}, PreparedProfile, TagScoreLookup, List{ValueTuple{int, double}}?, double, TagTree?)"/>,
+    /// eliminating per-tag delegate closures, dictionary lookups, <c>Math.Log</c> calls, and category
+    /// hash lookups on every candidate in the scoring pool.
+    /// </summary>
+    internal sealed class TagScoreLookup
+    {
+        private const int MaxFlatId = 65_536;
+
+        private readonly double[] _idf;
+        private readonly double[]? _category;
+        private readonly Dictionary<int, (double Idf, double Category)>? _overflow;
+        private readonly bool _hasCategory;
+
+        private TagScoreLookup(
+            double[] idf,
+            double[]? category,
+            Dictionary<int, (double Idf, double Category)>? overflow,
+            bool hasCategory)
+        {
+            _idf = idf;
+            _category = category;
+            _overflow = overflow;
+            _hasCategory = hasCategory;
+        }
+
+        public static TagScoreLookup Build(
+            IReadOnlyDictionary<int, TagInfo> vocab,
+            long activeCount,
+            double storyBoost,
+            double formatBoost)
+        {
+            var hasCategory = storyBoost != 1.0 || formatBoost != 1.0;
+            var maxId = -1;
+            foreach (var id in vocab.Keys)
+            {
+                if (id >= 0 && id < MaxFlatId && id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            var len = maxId + 1;
+            var idf = new double[len];
+            Array.Fill(idf, 1.0);
+            double[]? category = hasCategory ? new double[len] : null;
+            if (category is not null)
+            {
+                Array.Fill(category, 1.0);
+            }
+
+            Dictionary<int, (double Idf, double Category)>? overflow = null;
+            foreach (var (id, info) in vocab)
+            {
+                var idfVal = info.SeriesCount > 0
+                    ? Math.Log((double)activeCount / info.SeriesCount)
+                    : 1.0;
+                var catVal = hasCategory
+                    ? CategoryWeight(info.Category, storyBoost, formatBoost)
+                    : 1.0;
+
+                if ((uint)id < (uint)len)
+                {
+                    idf[id] = idfVal;
+                    if (category is not null)
+                    {
+                        category[id] = catVal;
+                    }
+                }
+                else
+                {
+                    (overflow ??= [])[id] = (idfVal, catVal);
+                }
+            }
+
+            return new TagScoreLookup(idf, category, overflow, hasCategory);
+        }
+
+        public double Idf(int id)
+        {
+            if ((uint)id < (uint)_idf.Length)
+            {
+                return _idf[id];
+            }
+
+            return _overflow is not null && _overflow.TryGetValue(id, out var entry) ? entry.Idf : 1.0;
+        }
+
+        public double Category(int id)
+        {
+            if (!_hasCategory)
+            {
+                return 1.0;
+            }
+
+            if ((uint)id < (uint)_category!.Length)
+            {
+                return _category[id];
+            }
+
+            return _overflow is not null && _overflow.TryGetValue(id, out var entry) ? entry.Category : 1.0;
+        }
+
+        public PreparedProfile Prepare(Profile profile)
+        {
+            if (profile.IsEmpty)
+            {
+                return PreparedProfile.Empty;
+            }
+
+            var maxId = -1;
+            var hasOverflow = false;
+            foreach (var id in profile.IdfWeight.Keys)
+            {
+                if (id >= 0 && id < MaxFlatId)
+                {
+                    if (id > maxId)
+                    {
+                        maxId = id;
+                    }
+                }
+                else
+                {
+                    hasOverflow = true;
+                }
+            }
+
+            double[]? flat = maxId >= 0 ? new double[maxId + 1] : null;
+            if (flat is not null)
+            {
+                Array.Fill(flat, double.NaN);
+            }
+
+            Dictionary<int, double>? overflow = hasOverflow ? new Dictionary<int, double>() : null;
+            foreach (var (id, weight) in profile.IdfWeight)
+            {
+                if (flat is not null && (uint)id < (uint)flat.Length)
+                {
+                    flat[id] = weight;
+                }
+                else
+                {
+                    overflow![id] = weight;
+                }
+            }
+
+            return new PreparedProfile(profile, flat, overflow);
+        }
+    }
+
+    internal sealed class PreparedProfile(
+        Profile profile,
+        double[]? flatWeights,
+        Dictionary<int, double>? overflowWeights)
+    {
+        public static readonly PreparedProfile Empty = new(Profile.Empty, null, null);
+
+        public Profile Raw => profile;
+        public bool IsEmpty => profile.IsEmpty;
+        public double Norm => profile.Norm;
+        public double[]? FlatWeights => flatWeights;
+        public Dictionary<int, double>? OverflowWeights => overflowWeights;
+    }
+
+    internal static double Score(
+        ReadOnlySpan<byte> candidateBlob,
+        PreparedProfile profile,
+        TagScoreLookup lookup,
+        List<(int Id, double Contribution)>? matched = null,
+        double candidateNormPower = 1.0,
+        TagTree? tree = null)
+    {
+        if (candidateBlob.Length % EntrySize != 0 || profile.IsEmpty)
+        {
+            return 0;
+        }
+
+        if (tree is { IsEmpty: false } ancestors)
+        {
+            return ScoreExpanded(
+                candidateBlob, profile.Raw, lookup.Idf, matched, candidateNormPower, lookup.Category, ancestors);
+        }
+
+        var flat = profile.FlatWeights;
+        var flatLen = flat?.Length ?? 0;
+        var overflow = profile.OverflowWeights;
+        var dot = 0.0;
+        var candNormSq = 0.0;
+
+        for (var i = 0; i + EntrySize <= candidateBlob.Length; i += EntrySize)
+        {
+            var id = BinaryPrimitives.ReadInt32LittleEndian(candidateBlob[i..]);
+            var v = ClassWeight(candidateBlob[i + 4]) * lookup.Idf(id) * lookup.Category(id);
+            candNormSq += v * v;
+
+            double seedV;
+            if ((uint)id < (uint)flatLen)
+            {
+                seedV = flat![id];
+                if (double.IsNaN(seedV))
+                {
+                    continue;
+                }
+            }
+            else if (overflow is null || !overflow.TryGetValue(id, out seedV))
+            {
+                continue;
+            }
+
+            var c = seedV * v;
+            dot += c;
+            matched?.Add((id, c));
+        }
+
+        if (dot <= 0 || candNormSq <= 0)
+        {
+            return 0;
+        }
+
+        var candNorm = Math.Sqrt(candNormSq);
+        return dot / (profile.Norm * (candidateNormPower == 1.0 ? candNorm : Math.Pow(candNorm, candidateNormPower)));
+    }
+
+    /// <summary>
     /// <see cref="Score"/> with the candidate's tags expanded into their taxonomy ancestors, so a
     /// candidate that shares no tag id with the profile can still match on what those tags are
     /// KINDS of.
@@ -688,14 +932,14 @@ public static class TagMath
     /// </para>
     /// </summary>
     private static double ScoreExpanded(
-        byte[] candidateBlob, Profile profile, Func<int, double> idf,
+        ReadOnlySpan<byte> candidateBlob, Profile profile, Func<int, double> idf,
         List<(int Id, double Contribution)>? matched, double candidateNormPower,
         Func<int, double>? categoryWeight, TagTree tree)
     {
         var expanded = new Dictionary<int, double>((candidateBlob.Length / EntrySize) * 4);
         for (var i = 0; i + EntrySize <= candidateBlob.Length; i += EntrySize)
         {
-            var id = BinaryPrimitives.ReadInt32LittleEndian(candidateBlob.AsSpan(i));
+            var id = BinaryPrimitives.ReadInt32LittleEndian(candidateBlob[i..]);
             var mass = ClassWeight(candidateBlob[i + 4]);
             var category = categoryWeight?.Invoke(id) ?? 1.0;
             expanded[id] = expanded.GetValueOrDefault(id) + (mass * idf(id) * category);

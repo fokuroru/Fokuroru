@@ -134,6 +134,7 @@ fork, are not documented here.
 - Added AniList reviews and Kitsu reactions beside MyAnimeList reviews.
 - Added alerts for new sequels and spin-offs of series you read.
 - Added Discover Weekly: up to five new series every Monday.
+- Moved recommendations and search onto the newer upstream engine.
 
 ## Complete commit list
 

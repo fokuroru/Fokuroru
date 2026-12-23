@@ -1,12 +1,19 @@
+using Maki.Core;
 using Maki.Core.Io;
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using Maki.Core.Configuration;
 using Maki.Core.Entities;
 using Maki.Core.Metadata;
+using Maki.Core.Recommendations;
 using Maki.Metadata.Catalogue;
+using Maki.Metadata.Embedding;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using Maki.Core.Text;
 
 namespace Maki.Metadata.MangaBaka;
 
@@ -54,12 +61,43 @@ public class MangaBakaLocalStore(
     /// <summary>Rows a title search returns when the caller does not ask for a different depth.</summary>
     public const int DefaultSearchLimit = 20;
 
+    private readonly IdleStamp _lastOpened = new();
+    private int _openedSinceDrop;
+
+    internal Action<string> DropCache { get; init; } = PageCache.DropAfterScan;
+
     /// <summary>
     /// Asks the kernel to forget the dump's pages. For a caller that has just finished a batch of
     /// browse scans and knows it will not read the file again soon; see <see cref="PageCache"/> for
     /// why a point query must never do this.
     /// </summary>
-    public void DropScanCache() => PageCache.DropAfterScan(options.DatabasePath);
+    public void DropScanCache()
+    {
+        Volatile.Write(ref _openedSinceDrop, 0);
+        DropCache(options.DatabasePath);
+    }
+
+    /// <summary>
+    /// Drops the dump's OS page cache once nothing has opened it for <paramref name="idleFor"/>.
+    /// Catches pages pulled in by search and lookup sessions once the instance goes quiet without
+    /// evicting them mid-session.
+    /// </summary>
+    public bool DropScanCacheIfIdle(TimeSpan idleFor)
+    {
+        ForgetRatingsIfIdle(idleFor);
+        if (Volatile.Read(ref _openedSinceDrop) == 0 || (idleFor > TimeSpan.Zero && _lastOpened.Idle < idleFor))
+        {
+            return false;
+        }
+
+        if (Interlocked.CompareExchange(ref _openedSinceDrop, 0, 1) != 1)
+        {
+            return false;
+        }
+
+        DropCache(options.DatabasePath);
+        return true;
+    }
 
     /// <summary>
     /// Backstop on how many ids a credit restriction will inline. Callers holding a
@@ -68,15 +106,21 @@ public class MangaBakaLocalStore(
     /// </summary>
     private const int MaxInlineIds = 10_000;
 
-    public virtual async Task<bool> IsAvailableAsync(CancellationToken ct = default)
+    /// <summary>False only until the first download installs the dump; the SPA stays gated until then.</summary>
+    public virtual async Task<bool> IsAvailableAsync(CancellationToken ct = default) =>
+        File.Exists(options.DatabasePath)
+        && !string.Equals(await settings.GetAsync(SettingKeys.MangaBakaUseLocalDb, ct), "false", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Write ticks and length of the dump file on disk, or empty when absent.</summary>
+    public virtual string DumpStamp()
     {
-        if (!File.Exists(options.DatabasePath))
+        if (string.IsNullOrEmpty(options.DatabasePath))
         {
-            return false;
+            return string.Empty;
         }
 
-        var enabled = await settings.GetAsync(SettingKeys.MangaBakaUseLocalDb, ct);
-        return !string.Equals(enabled, "false", StringComparison.OrdinalIgnoreCase);
+        var info = new FileInfo(options.DatabasePath);
+        return info.Exists ? $"{info.LastWriteTimeUtc.Ticks}:{info.Length}" : string.Empty;
     }
 
     /// <summary>
@@ -104,6 +148,159 @@ public class MangaBakaLocalStore(
     /// collection is not "no restriction": it is a credit that resolved to nobody, and the honest
     /// answer is nothing rather than the whole catalogue.
     /// </param>
+    internal sealed record LexicalContext(
+        IReadOnlyList<(long Id, int Rank)> Ranks,
+        string? CorrectedQuery,
+        IReadOnlySet<long> ExactTitles,
+        IReadOnlyDictionary<long, int> NearTitles);
+
+    internal async Task<LexicalContext> GetLexicalContextAsync(
+        string query,
+        string maxContentRating,
+        IReadOnlyCollection<long>? restrictToIds = null,
+        int limit = DefaultSearchLimit,
+        CancellationToken ct = default)
+    {
+        using var conn = Open();
+        var (ranks, corrected) = await SearchLexicalIdsAsync(conn, query, maxContentRating, restrictToIds, limit, ct);
+        var exactTitles = await GetExactTitleIdsAsync(conn, query, ct);
+        var nearTitles = await GetNearTitleIdsAsync(conn, query, ct);
+        return new LexicalContext(ranks, corrected, exactTitles, nearTitles);
+    }
+
+    private async Task<(IReadOnlyList<(long Id, int Rank)> Ranks, string? CorrectedQuery)> SearchLexicalIdsAsync(
+        SqliteConnection conn,
+        string query,
+        string maxContentRating,
+        IReadOnlyCollection<long>? restrictToIds,
+        int limit,
+        CancellationToken ct)
+    {
+        var tuning = catalogueOptions ?? CatalogueOptions.Default;
+        var parsed = CatalogueQuery.Parse(query);
+        CatalogueIndexes? indexes = null;
+        var credits = CreditResolution.None;
+        if (parsed.HasCredits && catalogue is not null)
+        {
+            indexes = await catalogue.GetAsync(ct);
+            if (indexes is not null)
+            {
+                credits = CreditResolver.Resolve(parsed, indexes.Credits, tuning);
+            }
+        }
+
+        var restriction = Intersect(restrictToIds, credits.SeriesIds);
+        if (credits.Impossible || restriction is { Count: 0 })
+        {
+            return ([], null);
+        }
+
+        var text = Combine(parsed.FreeText, credits.ExtraFreeText);
+        var allowed = ContentRating.Allowed(maxContentRating);
+        if (text.Length == 0)
+        {
+            if (restriction is null)
+            {
+                return ([], null);
+            }
+
+            var works = await ListByIdsAsync(conn, restriction, allowed, limit, ct);
+            return (SelectRankedIds(works), null);
+        }
+
+        var match = BuildScriptMatchExpression(text);
+        if (match is null)
+        {
+            return ([], null);
+        }
+
+        var exactIds = await RunIdMatchAsync(conn, match, allowed, restriction, limit, ct);
+        if (exactIds.Count == 0)
+        {
+            var byParts = await RunPartsMatchAsync(conn, text, allowed, restriction, limit, ct);
+            if (byParts.Count > 0)
+            {
+                return (SelectRankedIds(byParts), null);
+            }
+        }
+
+        var fuzzy = tuning.Fuzzy;
+        if (catalogue is null || exactIds.Count >= fuzzy.RescueBelow)
+        {
+            return (ToRankedPairs(exactIds), null);
+        }
+
+        indexes ??= catalogue.GetIfReady();
+        if (indexes is null || indexes.Terms.IsEmpty)
+        {
+            return (ToRankedPairs(exactIds), null);
+        }
+
+        var compounds = BuildCompoundMatchExpression(text, indexes.Terms);
+        if (compounds is not null)
+        {
+            var separated = await RunIdMatchAsync(conn, compounds, allowed, restriction, limit, ct);
+            if (separated.Any(id => !exactIds.Contains(id)))
+            {
+                return (ToRankedPairs(exactIds.Concat(separated).Distinct().Take(Math.Max(1, limit)).ToList()), null);
+            }
+        }
+
+        if (!fuzzy.Enabled)
+        {
+            return (ToRankedPairs(exactIds), null);
+        }
+
+        var rescue = BuildFuzzyMatchExpression(text, indexes.Terms, fuzzy, out var corrected);
+        if (rescue is null)
+        {
+            return (ToRankedPairs(exactIds), null);
+        }
+
+        var respelled = await RunIdMatchAsync(conn, rescue, allowed, restriction, limit, ct);
+        var seen = exactIds.ToHashSet();
+        var merged = new List<long>(exactIds);
+        foreach (var id in respelled)
+        {
+            if (merged.Count >= limit)
+            {
+                break;
+            }
+
+            if (seen.Add(id))
+            {
+                merged.Add(id);
+            }
+        }
+
+        return (ToRankedPairs(merged), exactIds.Count == 0 && respelled.Count > 0 ? corrected : null);
+    }
+
+    private static IReadOnlyList<(long Id, int Rank)> ToRankedPairs(IReadOnlyList<long> ids)
+    {
+        var result = new List<(long Id, int Rank)>(ids.Count);
+        for (var i = 0; i < ids.Count; i++)
+        {
+            result.Add((ids[i], i));
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<(long Id, int Rank)> SelectRankedIds(IReadOnlyList<MetadataSearchResult> items)
+    {
+        var result = new List<(long Id, int Rank)>(items.Count);
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (long.TryParse(items[i].ProviderId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+            {
+                result.Add((id, i));
+            }
+        }
+
+        return result;
+    }
+
     public async Task<TitleSearchOutcome> SearchWithCorrectionAsync(
         string query,
         string maxContentRating,
@@ -148,13 +345,21 @@ public class MangaBakaLocalStore(
             return new TitleSearchOutcome(works, null, credits.Credits);
         }
 
-        var match = BuildMatchExpression(text);
+        var match = BuildScriptMatchExpression(text);
         if (match is null)
         {
             return TitleSearchOutcome.Empty with { Credits = credits.Credits };
         }
 
         var exact = await RunMatchAsync(conn, match, allowed, restriction, limit, ct);
+        if (exact.Count == 0)
+        {
+            var byParts = await RunPartsMatchAsync(conn, text, allowed, restriction, limit, ct);
+            if (byParts.Count > 0)
+            {
+                return new TitleSearchOutcome(byParts, null, credits.Credits);
+            }
+        }
 
         var fuzzy = tuning.Fuzzy;
         if (catalogue is null || exact.Count >= fuzzy.RescueBelow)
@@ -312,7 +517,7 @@ public class MangaBakaLocalStore(
         (await SearchWithCorrectionAsync(query, maxContentRating, restrictToIds, limit, ct)).Items;
 
     /// <summary>Runs one FTS5 expression against the title index. Shared by the exact and rescue passes.</summary>
-    private async Task<IReadOnlyList<MetadataSearchResult>> RunMatchAsync(
+    private async Task<List<long>> RunIdMatchAsync(
         SqliteConnection conn,
         string match,
         IReadOnlyList<string> allowed,
@@ -320,14 +525,33 @@ public class MangaBakaLocalStore(
         int limit,
         CancellationToken ct)
     {
-        using var cmd = conn.CreateCommand();
+        var source = MangaBakaDumpService.BrowseSource(conn);
+        using var cmd = BuildMatchCommand(conn, source, "s.id", match, allowed, restrictToIds, limit);
+        var results = new List<long>();
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            results.Add(reader.GetInt64(0));
+        }
+
+        return results;
+    }
+
+    private SqliteCommand BuildMatchCommand(
+        SqliteConnection conn,
+        string tableName,
+        string selectColumns,
+        string match,
+        IReadOnlyList<string> allowed,
+        IReadOnlyCollection<long>? restrictToIds,
+        int limit)
+    {
+        var cmd = conn.CreateCommand();
         var allowedNames = allowed.Select((_, i) => $"$allow{i}").ToList();
 
         var restriction = "1=1";
         if (restrictToIds is { Count: > 0 })
         {
-            // Inlined rather than parameterized, matching the other id-set scans in this file.
-            // These are ids out of our own index, never caller text.
             var ids = restrictToIds.Count > MaxInlineIds ? restrictToIds.Take(MaxInlineIds) : restrictToIds;
             if (restrictToIds.Count > MaxInlineIds)
             {
@@ -338,17 +562,15 @@ public class MangaBakaLocalStore(
             restriction = $"s.id IN ({string.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))})";
         }
 
-        // A series appears once per title variant in the index; keep its best rank,
-        // then break ties by global popularity (lower = more popular).
         cmd.CommandText = $"""
-            SELECT s.id, {DisplayTitleSql("s")}, s.cover_raw_url, s.year, s.status, s.description, s.total_chapters
+            SELECT {selectColumns}
             FROM (
                 SELECT series_id, MIN(rank) AS best_rank
                 FROM {MangaBakaDumpService.SearchTableName}
                 WHERE {MangaBakaDumpService.SearchTableName} MATCH $query
                 GROUP BY series_id
             ) m
-            JOIN series s ON s.id = m.series_id
+            JOIN {tableName} s ON s.id = m.series_id
             WHERE s.type != 'novel'
               AND {restriction}
               AND {(allowed.Count < ContentRating.All.Length ? $"s.content_rating IN ({string.Join(",", allowedNames)})" : "1=1")}
@@ -361,6 +583,23 @@ public class MangaBakaLocalStore(
         {
             cmd.Parameters.AddWithValue($"$allow{i}", allowed[i]);
         }
+
+        return cmd;
+    }
+
+    private async Task<IReadOnlyList<MetadataSearchResult>> RunMatchAsync(
+        SqliteConnection conn,
+        string match,
+        IReadOnlyList<string> allowed,
+        IReadOnlyCollection<long>? restrictToIds,
+        int limit,
+        CancellationToken ct)
+    {
+        using var cmd = BuildMatchCommand(
+            conn,
+            "series",
+            $"s.id, {DisplayTitleSql("s")}, s.cover_raw_url, s.year, s.status, s.description, s.total_chapters",
+            match, allowed, restrictToIds, limit);
 
         var results = new List<MetadataSearchResult>();
         using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -380,10 +619,134 @@ public class MangaBakaLocalStore(
     }
 
     /// <summary>
+    /// The index keeps a run of CJK and Latin letters as one word, so "死亡进化BIOMEGA" matches no
+    /// title even though the series is indexed as both 死亡进化 and Biomega. For a query with CJK text
+    /// that found nothing, this splits it at script changes and punctuation and takes the series
+    /// where every part matches one of its titles, not necessarily the same one.
+    /// </summary>
+    private async Task<IReadOnlyList<MetadataSearchResult>> RunPartsMatchAsync(
+        SqliteConnection conn,
+        string text,
+        IReadOnlyList<string> allowed,
+        IReadOnlyCollection<long>? restrictToIds,
+        int limit,
+        CancellationToken ct)
+    {
+        var parts = ScriptParts(text);
+        if (parts.Count < 2 || !parts.Any(p => IsCjk(p[0])))
+        {
+            return [];
+        }
+
+        var expressions = parts.Select((p, i) => PartExpression(p, prefix: i == parts.Count - 1)).ToList();
+        var ids = new List<long>();
+        using (var cmd = conn.CreateCommand())
+        {
+            var unions = expressions.Select((_, i) =>
+                $"SELECT series_id, {i} AS part FROM {MangaBakaDumpService.SearchTableName} " +
+                $"WHERE {MangaBakaDumpService.SearchTableName} MATCH $part{i}");
+            cmd.CommandText = $"""
+                SELECT series_id FROM ({string.Join(" UNION ", unions)})
+                GROUP BY series_id
+                HAVING COUNT(DISTINCT part) = {expressions.Count}
+                LIMIT {MaxInlineIds}
+                """;
+            for (var i = 0; i < expressions.Count; i++)
+            {
+                cmd.Parameters.AddWithValue($"$part{i}", expressions[i]);
+            }
+
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                ids.Add(reader.GetInt64(0));
+            }
+        }
+
+        var restriction = Intersect(restrictToIds, ids.ToArray());
+        if (restriction is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        var any = string.Join(" OR ", expressions.Select(e => $"({e})"));
+        return await RunMatchAsync(conn, any, allowed, restriction, limit, ct);
+    }
+
+    /// <summary>One part of <see cref="RunPartsMatchAsync"/>, in either Chinese script.</summary>
+    private static string PartExpression(string part, bool prefix) =>
+        string.Join(" OR ", ChineseScript.Variants(part).Select(v => prefix ? $"\"{v}\" *" : $"\"{v}\""));
+
+    /// <summary>Query words split at punctuation and wherever CJK text meets other letters or digits.</summary>
+    internal static List<string> ScriptParts(string text)
+    {
+        var parts = new List<string>();
+        var current = new StringBuilder();
+        bool? cjk = null;
+        foreach (var c in text)
+        {
+            if (!char.IsLetterOrDigit(c) && !char.IsSurrogate(c) &&
+                CharUnicodeInfo.GetUnicodeCategory(c) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark))
+            {
+                Flush();
+                continue;
+            }
+
+            var isCjk = IsCjk(c);
+            if (cjk is { } previous && previous != isCjk)
+            {
+                Flush();
+            }
+
+            current.Append(c);
+            cjk = isCjk;
+        }
+
+        Flush();
+        return parts;
+
+        void Flush()
+        {
+            if (current.Length > 0)
+            {
+                parts.Add(current.ToString());
+                current.Clear();
+            }
+
+            cjk = null;
+        }
+    }
+
+    private static bool IsCjk(char c) =>
+        c is >= 'ᄀ' and <= 'ᇿ' or >= '぀' and <= 'ヿ' or >= '㄰' and <= '㆏'
+            or >= 'ㇰ' and <= 'ㇿ' or >= '㐀' and <= '鿿' or >= '가' and <= '힯'
+            or >= '豈' and <= '﫿'
+        || char.IsSurrogate(c);
+
+    /// <summary>
     /// Full-title equality across every indexed variant. The caller must apply its visibility
     /// filters to these candidate ids before returning them. Independent of lexical result limits.
     /// </summary>
     internal async Task<IReadOnlySet<long>> GetExactTitleIdsAsync(string query, CancellationToken ct = default)
+    {
+        using var conn = Open();
+        return await GetExactTitleIdsAsync(conn, query, ct);
+    }
+
+    private async Task<IReadOnlySet<long>> GetExactTitleIdsAsync(
+        SqliteConnection conn, string query, CancellationToken ct)
+    {
+        var ids = new HashSet<long>();
+        foreach (var variant in ChineseScript.Variants(query))
+        {
+            ids.UnionWith(await ExactTitleIdsAsync(conn, variant, ct));
+        }
+
+        return ids;
+    }
+
+    private static async Task<HashSet<long>> ExactTitleIdsAsync(
+        SqliteConnection conn, string query, CancellationToken ct)
     {
         var normalized = CatalogueText.Normalize(query);
         var ids = new HashSet<long>();
@@ -392,21 +755,28 @@ public class MangaBakaLocalStore(
             return ids;
         }
 
-        using var conn = Open();
+        var letters = Letters(normalized);
         using var cmd = conn.CreateCommand();
-        // FTS narrows the candidates without scanning the catalogue. Equality then rejects
-        // subtitles and longer titles that contain the phrase, even if they rank highly in FTS.
+        // FTS narrows the candidates without scanning the catalogue, anchored to the start of the
+        // title because an equal title starts with the phrase; a common word otherwise pulls in
+        // every title containing it. Equality then rejects subtitles and longer titles.
         cmd.CommandText = $"""
             SELECT series_id, title FROM {MangaBakaDumpService.SearchTableName}
             WHERE {MangaBakaDumpService.SearchTableName} MATCH $query
             """;
         // Let unicode61 tokenize the original text. Our normalization also folds Japanese
         // voicing marks, which FTS preserves, so feeding that folded text back would miss names.
-        cmd.Parameters.AddWithValue("$query", $"\"{query.Replace("\"", "\"\"")}\"");
+        cmd.Parameters.AddWithValue("$query", $"^\"{query.Replace("\"", "\"\"")}\"");
         using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            if (CatalogueText.Normalize(reader.GetString(1)) == normalized)
+            var title = reader.GetString(1);
+            if (CatalogueText.NormalizedLetterCount(title) is { } count && count != letters)
+            {
+                continue;
+            }
+
+            if (CatalogueText.Normalize(title) == normalized)
             {
                 ids.Add(reader.GetInt64(0));
             }
@@ -415,9 +785,18 @@ public class MangaBakaLocalStore(
         return ids;
     }
 
+    private static int Letters(string normalized) => normalized.Count(c => c != ' ');
+
     /// <summary>Typo candidates verified against a complete title, never just matching words.</summary>
     internal async Task<IReadOnlyDictionary<long, int>> GetNearTitleIdsAsync(
         string query, CancellationToken ct = default)
+    {
+        using var conn = Open();
+        return await GetNearTitleIdsAsync(conn, query, ct);
+    }
+
+    private async Task<IReadOnlyDictionary<long, int>> GetNearTitleIdsAsync(
+        SqliteConnection conn, string query, CancellationToken ct)
     {
         var normalized = CatalogueText.Normalize(query);
         var matches = new Dictionary<long, int>();
@@ -427,7 +806,14 @@ public class MangaBakaLocalStore(
             return matches;
         }
 
-        var indexes = await catalogue.GetAsync(ct);
+        // Reload from an on-disk snapshot (tens of ms after idle unload), but never block a search
+        // on a multi-second from-scratch catalogue build; GetIfReady kicks off background warming.
+        var indexes = catalogue.GetIfReady();
+        if (indexes is null && File.Exists(catalogue.SnapshotPath))
+        {
+            indexes = await catalogue.GetAsync(ct);
+        }
+
         if (indexes is null)
         {
             return matches;
@@ -480,8 +866,8 @@ public class MangaBakaLocalStore(
 
         // One edit for short titles, two for longer ones. Adjacent swapped letters count as one.
         var budget = normalized.Length < 12 ? 1 : 2;
+        var letters = Letters(normalized);
         var scratch = new int[(normalized.Length + 1) * 3];
-        using var conn = Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $"""
             SELECT series_id, title FROM {MangaBakaDumpService.SearchTableName}
@@ -491,7 +877,15 @@ public class MangaBakaLocalStore(
         using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var title = CatalogueText.Normalize(reader.GetString(1));
+            // Every edit moves the letter count by at most one, so most rows a common word or the
+            // last token's prefix pulls in are rejected here without being folded.
+            var raw = reader.GetString(1);
+            if (CatalogueText.NormalizedLetterCount(raw) is { } count && Math.Abs(count - letters) > budget)
+            {
+                continue;
+            }
+
+            var title = CatalogueText.Normalize(raw);
             var distance = CatalogueText.BoundedDistance<char>(title.AsSpan(), normalized.AsSpan(), budget, scratch);
             if (distance <= budget)
             {
@@ -501,6 +895,98 @@ public class MangaBakaLocalStore(
         }
 
         return matches;
+    }
+
+    /// <summary>
+    /// Whether the dump has any row for <paramref name="id"/>, whatever its state or type. Tells a
+    /// series newer than the snapshot apart from one <see cref="GetAsync"/> declines (a novel).
+    /// </summary>
+    public virtual async Task<bool> HasSeriesAsync(long id, CancellationToken ct = default)
+    {
+        if (!await IsAvailableAsync(ct))
+        {
+            return false;
+        }
+
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM series WHERE id = $id";
+        cmd.Parameters.AddWithValue("$id", id);
+        return await cmd.ExecuteScalarAsync(ct) is not null;
+    }
+
+    /// <summary>
+    /// The highest id among the rows <see cref="Catalogue.CreditIndex"/> reads credits from, without
+    /// building it. Walks the primary key backwards, so it costs a handful of page reads.
+    /// </summary>
+    public virtual async Task<long?> GetHighestCreditedIdAsync(CancellationToken ct = default)
+    {
+        if (!await IsAvailableAsync(ct))
+        {
+            return null;
+        }
+
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id FROM series
+            WHERE state = 'active' AND type != 'novel'
+              AND (COALESCE(authors, '[]') != '[]' OR COALESCE(artists, '[]') != '[]'
+                   OR COALESCE(publishers, '[]') != '[]')
+            ORDER BY id DESC
+            LIMIT 1
+            """;
+        return await cmd.ExecuteScalarAsync(ct) is long id ? id : null;
+    }
+
+    /// <summary>
+    /// Which of <paramref name="ids"/> carry a never-show term, judged on each row's own genres and
+    /// <c>tags_v2</c>. The stand-in for <see cref="VectorIndex.IsHidden"/> while the vector index is
+    /// not loaded, so a never-show list does not have to keep 110 MB in memory to filter a rail.
+    /// Terms match by name: a subtag term matches any tag with that name in its <c>name_path</c>, and
+    /// a central term only tags weighted <see cref="TagMath.Defining"/> or above.
+    /// </summary>
+    public virtual async Task<HashSet<long>> GetHiddenIdsAsync(
+        IReadOnlyCollection<long> ids, IReadOnlyList<CatalogueTerm> terms, CancellationToken ct = default)
+    {
+        var hidden = new HashSet<long>();
+        if (ids.Count == 0 || terms.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return hidden;
+        }
+
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT id, genres, tags_v2 FROM series
+            WHERE id IN ({string.Join(",", ids.Distinct().Take(MaxInlineIds).Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+            """;
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var genres = ParseStringArray(GetString(reader, 1));
+            var tags = SeriesEmbeddingIndexer.ParseTags(GetString(reader, 2));
+            if (terms.Any(term => MatchesByName(term, genres, tags)))
+            {
+                hidden.Add(reader.GetInt64(0));
+            }
+        }
+
+        return hidden;
+    }
+
+    internal static bool MatchesByName(
+        CatalogueTerm term, IReadOnlyList<string> genres, List<SeriesEmbeddingIndexer.ParsedTag> tags)
+    {
+        if (term.Kind == CatalogueRules.Genre)
+        {
+            return genres.Contains(term.Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        var minClass = VectorIndex.MinClassOf(term);
+        return tags.Any(t => t.Class >= minClass &&
+            (string.Equals(t.Name, term.Name, StringComparison.OrdinalIgnoreCase) ||
+             (term.Subtags && t.NamePath.Split(" > ").Contains(term.Name, StringComparer.OrdinalIgnoreCase))));
     }
 
     public virtual async Task<SeriesMetadata?> GetAsync(string providerId, CancellationToken ct = default)
@@ -596,6 +1082,186 @@ public class MangaBakaLocalStore(
             KitsuId = GetInt(reader, 22),
             ContentRating = GetString(reader, 26)
         };
+    }
+
+    /// <summary>
+    /// The <paramref name="candidates"/> that are another edition of a series in
+    /// <paramref name="owned"/>: an <c>alternative</c> relation either way, the same type, the same
+    /// native title, and no more chapters than the owned one (a promotional one-shot or a pilot).
+    /// When the owned row's chapter count is unknown, only a candidate of at most
+    /// <see cref="UnknownOwnedPilotChapters"/> chapters counts, so an owned pilot with no count never
+    /// hides its full serial.
+    /// <see cref="FranchiseGraph"/> leaves <c>alternative</c> out on purpose, because a different
+    /// serialization is often worth offering; one under the very same native title is the same
+    /// story, and the full serial of an owned pilot is kept.
+    /// </summary>
+    public const int UnknownOwnedPilotChapters = 3;
+
+    public virtual async Task<IReadOnlySet<long>> GetOwnedEditionIdsAsync(
+        IReadOnlyCollection<long> owned, IReadOnlyCollection<long> candidates, CancellationToken ct = default)
+    {
+        var found = new HashSet<long>();
+        if (owned.Count == 0 || candidates.Count == 0 || !File.Exists(options.DatabasePath))
+        {
+            return found;
+        }
+
+        var rows = new Dictionary<long, (string? Type, string Native, double? Chapters, string? RawRels)>();
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText =
+            "SELECT id, type, native_title, total_chapters, relationships_v2 FROM series " +
+            $"WHERE id IN ({string.Join(",", owned.Concat(candidates).Distinct())})";
+        using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                var rawNative = GetString(reader, 2);
+                var native = StripWhiteSpace(rawNative);
+                var chapters = double.TryParse(GetString(reader, 3), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
+                    && double.IsFinite(n) ? n : (double?)null;
+                rows[reader.GetInt64(0)] = (GetString(reader, 1), native, chapters, GetString(reader, 4));
+            }
+        }
+
+        var ownedSet = owned.ToHashSet();
+        var ownedKeys = new HashSet<(string Type, string Native)>(OwnedKeyComparer.Instance);
+        var parsedAlts = new Dictionary<long, IReadOnlyList<long>>();
+        IReadOnlyList<long> AltsOf(long rowId, string? rawRels)
+        {
+            if (parsedAlts.TryGetValue(rowId, out var cached))
+            {
+                return cached;
+            }
+
+            var alts = rawRels is { Length: > 0 } && rawRels.Contains("alternative", StringComparison.OrdinalIgnoreCase)
+                ? FranchiseGraph.AlternativeTargets(rawRels)
+                : [];
+            parsedAlts[rowId] = alts;
+            return alts;
+        }
+
+        var reverseAlternatives = new Dictionary<long, List<long>>();
+        foreach (var other in ownedSet)
+        {
+            if (!rows.TryGetValue(other, out var mine) || mine.Native.Length < 2)
+            {
+                continue;
+            }
+
+            ownedKeys.Add((mine.Type ?? string.Empty, mine.Native));
+            var alts = AltsOf(other, mine.RawRels);
+            if (alts.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var target in alts)
+            {
+                if (!reverseAlternatives.TryGetValue(target, out var list))
+                {
+                    reverseAlternatives[target] = list = [];
+                }
+
+                list.Add(other);
+            }
+        }
+
+        if (ownedKeys.Count == 0)
+        {
+            return found;
+        }
+
+        foreach (var id in candidates)
+        {
+            if (ownedSet.Contains(id) || !rows.TryGetValue(id, out var pick) || pick.Native.Length < 2
+                || pick.Chapters is not double length
+                || !ownedKeys.Contains((pick.Type ?? string.Empty, pick.Native)))
+            {
+                continue;
+            }
+
+            var alts = AltsOf(id, pick.RawRels);
+            if (MatchesAny(alts, pick, length, ownedSet, rows)
+                || (reverseAlternatives.TryGetValue(id, out var linked) && MatchesAny(linked, pick, length, ownedSet, rows)))
+            {
+                found.Add(id);
+            }
+        }
+
+        return found;
+
+        static bool MatchesAny(
+            IReadOnlyList<long> others,
+            (string? Type, string Native, double? Chapters, string? RawRels) pick,
+            double length,
+            HashSet<long> ownedSet,
+            Dictionary<long, (string? Type, string Native, double? Chapters, string? RawRels)> rows)
+        {
+            foreach (var other in others)
+            {
+                if (ownedSet.Contains(other)
+                    && rows.TryGetValue(other, out var mine)
+                    && string.Equals(pick.Type, mine.Type, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(pick.Native, mine.Native, StringComparison.OrdinalIgnoreCase)
+                    && length <= (mine.Chapters ?? UnknownOwnedPilotChapters))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    private sealed class OwnedKeyComparer : IEqualityComparer<(string Type, string Native)>
+    {
+        public static readonly OwnedKeyComparer Instance = new();
+
+        public bool Equals((string Type, string Native) x, (string Type, string Native) y) =>
+            string.Equals(x.Type, y.Type, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Native, y.Native, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Type, string Native) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Type),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Native));
+    }
+
+    private static string StripWhiteSpace(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var hasWs = false;
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (char.IsWhiteSpace(value[i]))
+            {
+                hasWs = true;
+                break;
+            }
+        }
+
+        if (!hasWs)
+        {
+            return value;
+        }
+
+        Span<char> scratch = value.Length <= 256 ? stackalloc char[value.Length] : new char[value.Length];
+        var len = 0;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (!char.IsWhiteSpace(c))
+            {
+                scratch[len++] = c;
+            }
+        }
+
+        return new string(scratch[..len]);
     }
 
     /// <summary>
@@ -738,24 +1404,26 @@ public class MangaBakaLocalStore(
         using var conn = Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $"""
-            SELECT {DisplayTitleSql("series")}, {string.Join(", ", kinds.Select(k => k.Column))}
+            SELECT id, {DisplayTitleSql("series")}, cover_x250_x1, {string.Join(", ", kinds.Select(k => k.Column))}
             FROM series WHERE id IN ({string.Join(",", seedIds)})
             """;
 
         // relation id → (kind, which library series it relates to); first mention wins
-        var wanted = new Dictionary<long, (string Kind, string RelatedTo)>();
+        var wanted = new Dictionary<long, (string Kind, string RelatedTo, long RelatedToId, string? RelatedToThumb)>();
         using (var reader = await cmd.ExecuteReaderAsync(ct))
         {
             while (await reader.ReadAsync(ct))
             {
-                var sourceTitle = GetString(reader, 0) ?? string.Empty;
+                var sourceId = reader.GetInt64(0);
+                var sourceTitle = GetString(reader, 1) ?? string.Empty;
+                var sourceThumb = GetString(reader, 2);
                 for (var i = 0; i < kinds.Length; i++)
                 {
-                    foreach (var id in ParseIdArray(GetString(reader, i + 1)))
+                    foreach (var id in ParseIdArray(GetString(reader, i + 3)))
                     {
                         if (!excludeIds.Contains(id))
                         {
-                            wanted.TryAdd(id, (kinds[i].Kind, sourceTitle));
+                            wanted.TryAdd(id, (kinds[i].Kind, sourceTitle, sourceId, sourceThumb));
                         }
                     }
                 }
@@ -770,7 +1438,7 @@ public class MangaBakaLocalStore(
             fetch.CommandText = $"""
                 SELECT id, state, merged_with, {DisplayTitleSql("series")}, cover_raw_url, year, status, rating,
                        total_chapters, description, content_rating, type,
-                       cover_x250_x1, cover_x250_x2
+                       cover_x250_x1, cover_x250_x2, {ThumbHashSql(conn)}
                 FROM series WHERE id IN ({string.Join(",", pending)})
                 """;
             pending = [];
@@ -792,7 +1460,8 @@ public class MangaBakaLocalStore(
 
                 var rowContentRating = GetString(reader, 10);
                 var ratingAllowed = contentRatings is { Count: > 0 }
-                    ? contentRatings.Contains(rowContentRating, StringComparer.OrdinalIgnoreCase)
+                    ? ContentRating.CoversAll(contentRatings)
+                        || contentRatings.Contains(rowContentRating, StringComparer.OrdinalIgnoreCase)
                     : rowContentRating != "pornographic";
                 if (GetString(reader, 1) != "active" || !ratingAllowed || GetString(reader, 11) == "novel")
                 {
@@ -811,11 +1480,98 @@ public class MangaBakaLocalStore(
                     [], [], false,
                     relation.Kind, relation.RelatedTo,
                     ThumbUrl: GetString(reader, 12),
-                    ThumbUrlHiDpi: GetString(reader, 13)));
+                    ThumbUrlHiDpi: GetString(reader, 13),
+                    ThumbHash: GetString(reader, 14),
+                    RelatedToId: relation.RelatedToId.ToString(CultureInfo.InvariantCulture),
+                    RelatedToThumbUrl: relation.RelatedToThumb));
             }
         }
 
         return results.OrderByDescending(r => r.Rating ?? 0).ToList();
+    }
+
+    /// <summary>
+    /// Every title of the works one relation away from <paramref name="id"/>, of any relation type
+    /// (<see cref="FranchiseGraph.RelatedTargets"/>), in every language the dump has. Merged rows are
+    /// followed on both ends, and anything resolving back to the seed's merge chain is the seed itself
+    /// and left out. Novels and adult entries stay in: this is about what a release title may name.
+    /// </summary>
+    public virtual async Task<IReadOnlyList<string>> GetRelatedTitlesAsync(long id, CancellationToken ct = default)
+    {
+        if (!await IsAvailableAsync(ct))
+        {
+            return [];
+        }
+
+        using var conn = Open();
+        var columns = FranchiseGraph.SameWorkColumns;
+        var self = new HashSet<long>();
+        List<long>? targets = null;
+        for (var hop = 0; hop < 5 && targets is null && self.Add(id); hop++)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                $"SELECT state, merged_with, relationships_v2, {string.Join(", ", columns)} FROM series WHERE id = $id";
+            cmd.Parameters.AddWithValue("$id", id);
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct))
+            {
+                return [];
+            }
+
+            if (GetString(reader, 0) == "merged" && long.TryParse(GetString(reader, 1), out var canonical))
+            {
+                id = canonical;
+                continue;
+            }
+
+            var flat = Enumerable.Range(3, columns.Count).Select(i => GetString(reader, i)).ToList();
+            targets = FranchiseGraph.RelatedTargets(GetString(reader, 2), flat).ToList();
+        }
+
+        if (targets is null)
+        {
+            return [];
+        }
+
+        var visited = new HashSet<long>(self);
+        var pending = targets.Where(visited.Add).ToList();
+        var titles = new List<string>();
+        for (var hop = 0; hop < 3 && pending.Count > 0; hop++)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT state, merged_with, title, native_title, romanized_title, titles
+                FROM series WHERE id IN ({string.Join(",", pending)})
+                """;
+            pending = [];
+
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                if (GetString(reader, 0) == "merged")
+                {
+                    if (long.TryParse(GetString(reader, 1), out var canonical) && visited.Add(canonical))
+                    {
+                        pending.Add(canonical);
+                    }
+
+                    continue;
+                }
+
+                if (GetString(reader, 0) != "active")
+                {
+                    continue;
+                }
+
+                titles.AddRange(new[] { GetString(reader, 2), GetString(reader, 3), GetString(reader, 4) }
+                    .OfType<string>()
+                    .Where(t => !string.IsNullOrWhiteSpace(t)));
+                titles.AddRange(ParseAllTitles(GetString(reader, 5)));
+            }
+        }
+
+        return titles.Distinct(StringComparer.Ordinal).ToList();
     }
 
     /// <summary>
@@ -841,23 +1597,25 @@ public class MangaBakaLocalStore(
         var genreWeight = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var tagWeight = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var authors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seedRows = 0;
         using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = $"SELECT genres, tags, authors FROM series WHERE id IN ({string.Join(",", seedIds)})";
             using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
+                seedRows++;
                 foreach (var g in ParseStringArray(GetString(reader, 0)))
                 {
-                    genreWeight[g] = genreWeight.GetValueOrDefault(g) + 1.0 / seedIds.Count;
+                    genreWeight[g] = genreWeight.GetValueOrDefault(g) + 1.0;
                 }
 
                 foreach (var t in ParseStringArray(GetString(reader, 1)))
                 {
-                    tagWeight[t] = tagWeight.GetValueOrDefault(t) + 1.0 / seedIds.Count;
+                    tagWeight[t] = tagWeight.GetValueOrDefault(t) + 1.0;
                 }
 
-                foreach (var a in ParseStringArray(GetString(reader, 2)))
+                foreach (var a in ParseStringArray(GetString(reader, 2)).Where(CreditNames.IsPerson))
                 {
                     authors.Add(a);
                 }
@@ -869,6 +1627,18 @@ public class MangaBakaLocalStore(
             return [];
         }
 
+        // The share is taken over the seeds the dump actually returned, so a library with series
+        // missing from the dump does not scale every genre and tag down.
+        foreach (var key in genreWeight.Keys.ToList())
+        {
+            genreWeight[key] /= seedRows;
+        }
+
+        foreach (var key in tagWeight.Keys.ToList())
+        {
+            tagWeight[key] /= seedRows;
+        }
+
         var exclude = new HashSet<long>(seedIds.Concat(excludeIds));
         var top = new List<(double Score, MangaBakaRecommendation Item)>();
         var floor = double.NegativeInfinity; // score of the worst kept candidate after a prune
@@ -876,7 +1646,7 @@ public class MangaBakaLocalStore(
         {
             scan.CommandText = $"""
                 SELECT id, {DisplayTitleSql("series")}, cover_raw_url, year, status, rating, total_chapters,
-                       genres, tags, authors, cover_x250_x1, cover_x250_x2
+                       genres, tags, authors, cover_x250_x1, cover_x250_x2, {ThumbHashSql(conn)}
                 FROM series
                 WHERE state = 'active' AND rating IS NOT NULL AND type != 'novel'
                 """ + filters.BuildClause(scan, "series");
@@ -942,7 +1712,8 @@ public class MangaBakaLocalStore(
                     authorMatch,
                     null, null,
                     ThumbUrl: GetString(reader, 10),
-                    ThumbUrlHiDpi: GetString(reader, 11))));
+                    ThumbUrlHiDpi: GetString(reader, 11),
+                    ThumbHash: GetString(reader, 12))));
                 if (top.Count >= limit * 8)
                 {
                     top = top.OrderByDescending(x => x.Score).Take(limit * 4).ToList();
@@ -980,7 +1751,376 @@ public class MangaBakaLocalStore(
         return winners;
     }
 
-    /// <summary>Follows merged_with, so an id the dump has folded into another resolves to the survivor.</summary>
+    /// <summary>
+    /// Reads a set of series as browse cards, keeping the order they were given in.
+    ///
+    /// <para>
+    /// This is the hydration half of every path that decides <em>which</em> series to show in
+    /// memory rather than in SQL: browsing the catalogue with filters, and a creator's works. The
+    /// ordering is the caller's, because by the time it gets here the ranking is already decided.
+    /// Column list matches <see cref="GetBrowseAsync"/>'s so the same card renders either way,
+    /// thumbnails included.
+    /// </para>
+    /// </summary>
+    /// <param name="contentRatings">
+    /// The caller's allowed ratings, enforced here as well as wherever the ids were chosen. Callers
+    /// that picked their ids through <c>VectorIndex.Matches</c> have already applied it; the ones
+    /// that could not (a creator's works on an instance with no vector index) have nowhere else to,
+    /// and a ceiling that silently stops applying when an unrelated index is missing is the kind of
+    /// hole nobody notices. Null means the caller genuinely has no ceiling.
+    /// </param>
+    public virtual async Task<IReadOnlyList<MangaBakaRecommendation>> GetByIdsAsync(
+        IReadOnlyList<long> ids, IReadOnlyList<string>? contentRatings = null, CancellationToken ct = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var allowed = contentRatings is { Count: > 0 } && contentRatings.Count < ContentRating.All.Length
+            ? contentRatings
+            : null;
+
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT id, {DisplayTitleSql("series")}, cover_raw_url, year, status, rating, total_chapters,
+                   description, cover_x250_x1, cover_x250_x2, genres, {ThumbHashSql(conn)}
+            FROM series
+            WHERE id IN ({string.Join(",", ids.Take(MaxInlineIds).Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+              AND {(allowed is null ? "1=1" : $"content_rating IN ({string.Join(",", allowed.Select((_, i) => $"$allow{i}"))})")}
+            """;
+        cmd.CommandTimeout = 600;
+        for (var i = 0; allowed is not null && i < allowed.Count; i++)
+        {
+            cmd.Parameters.AddWithValue($"$allow{i}", allowed[i]);
+        }
+
+        var byId = new Dictionary<long, MangaBakaRecommendation>(ids.Count);
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var id = reader.GetInt64(0);
+            byId[id] = new MangaBakaRecommendation(
+                id.ToString(CultureInfo.InvariantCulture),
+                GetString(reader, 1) ?? string.Empty,
+                GetString(reader, 2),
+                GetInt(reader, 3),
+                GetString(reader, 7),
+                MangaBakaProvider.MapStatus(GetString(reader, 4)),
+                reader.IsDBNull(5) ? null : reader.GetDouble(5),
+                ParseCount(GetString(reader, 6)),
+                ParseStringArray(GetString(reader, 10)), [], false,
+                null, null,
+                ThumbUrl: GetString(reader, 8),
+                ThumbUrlHiDpi: GetString(reader, 9),
+                ThumbHash: GetString(reader, 11));
+        }
+
+        return ids.Select(byId.GetValueOrDefault).OfType<MangaBakaRecommendation>().ToList();
+    }
+
+    /// <summary>
+    /// What the rabbit hole needs to tell picks apart and explain them: the native title (for
+    /// editions of one work), the credits, and the tags with their weight, spoiler flag and
+    /// category, per series. Ids missing from the dump are absent from the result.
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<long, HopFacts>> GetHopFactsAsync(
+        IReadOnlyCollection<long> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return new Dictionary<long, HopFacts>();
+        }
+
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT id, {DisplayTitleSql("series")}, native_title, authors, artists, tags_v2, content_rating
+            FROM series
+            WHERE id IN ({string.Join(",", ids.Take(MaxInlineIds).Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+            """;
+        cmd.CommandTimeout = 600;
+        var facts = new Dictionary<long, HopFacts>(ids.Count);
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            facts[reader.GetInt64(0)] = new HopFacts(
+                GetString(reader, 1) ?? string.Empty,
+                GetString(reader, 2),
+                ParseStringArray(GetString(reader, 3)),
+                ParseStringArray(GetString(reader, 4)),
+                ParseHopTags(GetString(reader, 5)),
+                GetString(reader, 6));
+        }
+
+        return facts;
+    }
+
+    internal static IReadOnlyList<HopTag> ParseHopTags(string? tagsV2Json)
+    {
+        if (string.IsNullOrWhiteSpace(tagsV2Json))
+        {
+            return [];
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(tagsV2Json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var tags = new List<HopTag>();
+            foreach (var element in doc.RootElement.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.Object ||
+                    !element.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                var path = element.TryGetProperty("name_path", out var p) && p.ValueKind == JsonValueKind.String
+                    ? p.GetString()
+                    : null;
+                var separator = path?.IndexOf(" > ", StringComparison.Ordinal) ?? -1;
+                tags.Add(new HopTag(
+                    name.GetString()!,
+                    TagMath.ClassOf(element.TryGetProperty("weight", out var w) && w.ValueKind == JsonValueKind.String
+                        ? w.GetString()
+                        : null),
+                    element.TryGetProperty("is_spoiler", out var sp) && sp.ValueKind == JsonValueKind.True,
+                    separator > 0 ? path![..separator] : path,
+                    element.TryGetProperty("series_count", out var c) && c.ValueKind == JsonValueKind.Number &&
+                        c.TryGetInt32(out var count)
+                        ? count
+                        : int.MaxValue));
+            }
+
+            return tags;
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    public virtual async Task<IReadOnlyList<MangaBakaRecommendation>> HydratePicksAsync(
+        IReadOnlyList<RankedRecommendationPick> picks,
+        IReadOnlyDictionary<long, ReasonSeed> seeds,
+        CancellationToken ct = default)
+    {
+        if (picks.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return [];
+        }
+
+        using var conn = Open();
+        return await HydratePicksAsync(conn, picks, seeds, ct);
+    }
+
+    internal static async Task<IReadOnlyList<MangaBakaRecommendation>> HydratePicksAsync(
+        SqliteConnection conn,
+        IReadOnlyList<RankedRecommendationPick> picks,
+        IReadOnlyDictionary<long, ReasonSeed> seeds,
+        CancellationToken ct = default)
+    {
+        if (picks.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = picks.Select(p => p.SeriesId).Distinct().Take(MaxInlineIds).ToList();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText =
+            $"SELECT id, {DisplayTitleSql("series")}, cover_raw_url, year, " +
+            $"description, status, rating, total_chapters, cover_x250_x1, cover_x250_x2, tags_v2, {ThumbHashSql(conn)} " +
+            $"FROM series WHERE id IN ({string.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))})";
+        cmd.CommandTimeout = 600;
+
+        var rows = new Dictionary<long, (
+            string Title,
+            string? CoverUrl,
+            int? Year,
+            string? Description,
+            SeriesStatus Status,
+            double? Rating,
+            int? TotalChapters,
+            string? ThumbUrl,
+            string? ThumbUrlHiDpi,
+            string? TagsV2,
+            string? ThumbHash)>(ids.Count);
+        using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                var id = reader.GetInt64(0);
+                rows[id] = (
+                    GetString(reader, 1) ?? string.Empty,
+                    GetString(reader, 2),
+                    GetInt(reader, 3),
+                    GetString(reader, 4),
+                    MangaBakaProvider.MapStatus(GetString(reader, 5)),
+                    reader.IsDBNull(6) ? null : reader.GetDouble(6),
+                    ParseCount(GetString(reader, 7)),
+                    GetString(reader, 8),
+                    GetString(reader, 9),
+                    GetString(reader, 10),
+                    GetString(reader, 11));
+            }
+        }
+
+        var results = new List<MangaBakaRecommendation>(picks.Count);
+        foreach (var pick in picks)
+        {
+            if (!rows.TryGetValue(pick.SeriesId, out var row))
+            {
+                continue;
+            }
+
+            var feelSeeds = ResolveSeeds(pick.FeelSeedIds, seeds);
+            var coReadSeeds = ResolveSeeds(pick.CoReadSeedIds, seeds);
+            var feelSeed = ResolveChosen(pick.BalancedFeelSeedId ?? pick.PrimaryFeelSeedId, seeds);
+            var coReadSeed = pick.CoRead
+                ? ResolveChosen(pick.BalancedCoReadSeedId ?? pick.PrimaryCoReadSeedId, seeds)
+                : null;
+
+            results.Add(new MangaBakaRecommendation(
+                pick.SeriesId.ToString(CultureInfo.InvariantCulture),
+                row.Title,
+                row.CoverUrl,
+                row.Year,
+                row.Description,
+                row.Status,
+                row.Rating ?? pick.FallbackRating,
+                row.TotalChapters,
+                pick.MatchedGenres,
+                WithoutSpoilerTags(pick.CandidateTags, row.TagsV2).Take(4).ToList(),
+                pick.AuthorMatch,
+                RelationKind: null,
+                RelatedToTitle: null,
+                BecauseOfTitle: feelSeed?.Title,
+                ThumbUrl: row.ThumbUrl,
+                ThumbUrlHiDpi: row.ThumbUrlHiDpi,
+                ThumbHash: row.ThumbHash,
+                CoRecommended: pick.CoRecommended,
+                CoRead: pick.CoRead,
+                TasteMatch: pick.TasteMatch,
+                FranchiseId: pick.FranchiseId,
+                CoReadWithTitle: coReadSeed?.Title,
+                BecauseOfId: feelSeed?.Id,
+                CoReadWithId: coReadSeed?.Id,
+                BecauseOfThumbUrl: feelSeed?.ThumbUrl,
+                CoReadWithThumbUrl: coReadSeed?.ThumbUrl,
+                FeelSeeds: feelSeeds,
+                CoReadSeeds: coReadSeeds)
+            {
+                LaneFloor = pick.LaneFloor,
+            });
+        }
+
+        return results;
+
+        static ReasonSeed? ResolveChosen(long? id, IReadOnlyDictionary<long, ReasonSeed> lookup) =>
+            id is { } seedId && lookup.TryGetValue(seedId, out var seed) ? seed : null;
+
+        static List<ReasonSeed>? ResolveSeeds(IReadOnlyList<long>? ids, IReadOnlyDictionary<long, ReasonSeed> lookup)
+        {
+            if (ids is not { Count: > 0 })
+            {
+                return null;
+            }
+
+            List<ReasonSeed>? list = null;
+            foreach (var id in ids)
+            {
+                if (lookup.TryGetValue(id, out var seed))
+                {
+                    (list ??= new List<ReasonSeed>(ids.Count)).Add(seed);
+                }
+            }
+
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// What a shortlist needs for each stored id: the canonical work it now is and that work's card.
+    /// <para>
+    /// Two steps. Canonical ids are resolved with no ceiling (<see cref="ResolveChainsAsync"/>),
+    /// because a merged pointer row usually carries no rating of its own and a ceiling there would
+    /// drop every merged entry. Only then are the canonical rows hydrated, under the ceiling, in the
+    /// same shape as <see cref="GetByIdsAsync"/>, so a null rating is hidden under any ceiling.
+    /// </para>
+    /// <para>
+    /// An id whose chain ends on no row, a removed row or a novel comes back with a null
+    /// <see cref="MangaBakaShortlistRow.Item"/>. An id whose canonical row is active but above the
+    /// ceiling is left out of the result entirely. A null ceiling hydrates everything. Empty when
+    /// no dump is installed.
+    /// </para>
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<long, MangaBakaShortlistRow>> GetShortlistRowsAsync(
+        IReadOnlyCollection<long> ids, IReadOnlyList<string>? contentRatings, CancellationToken ct = default)
+    {
+        var result = new Dictionary<long, MangaBakaShortlistRow>();
+        var wanted = ids.Where(id => id > 0).Distinct().Take(MaxInlineIds).ToList();
+        if (wanted.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return result;
+        }
+
+        using var conn = Open();
+        var chains = await ResolveChainsAsync(conn, wanted, ct);
+        var canonicalIds = chains.Values
+            .Where(r => r.State == "active" && r.Type != "novel")
+            .Select(r => r.Canonical).Distinct().ToList();
+        var items = canonicalIds.Count == 0
+            ? new Dictionary<long, MangaBakaRecommendation>()
+            : (await GetByIdsAsync(canonicalIds, contentRatings ?? ContentRating.All, ct))
+                .ToDictionary(r => long.Parse(r.ProviderId, CultureInfo.InvariantCulture));
+
+        var withAnime = new HashSet<long>();
+        if (items.Count > 0)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT id FROM series
+                WHERE id IN ({string.Join(",", items.Keys.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+                  AND (anime_start IS NOT NULL OR anime_end IS NOT NULL)
+                """;
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                withAnime.Add(reader.GetInt64(0));
+            }
+        }
+
+        foreach (var id in wanted)
+        {
+            if (!chains.TryGetValue(id, out var row))
+            {
+                result[id] = new MangaBakaShortlistRow(id, null, null);
+            }
+            else if (row.State != "active" || row.Type == "novel")
+            {
+                result[id] = new MangaBakaShortlistRow(row.Canonical, row.State, null);
+            }
+            else if (items.TryGetValue(row.Canonical, out var item))
+            {
+                result[id] = new MangaBakaShortlistRow(
+                    row.Canonical, row.State, item, row.Type, withAnime.Contains(row.Canonical));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The canonical id for each of <paramref name="ids"/>, following <c>merged_with</c> up to five
+    /// hops with no ceiling and no hydration, for callers that only need to know which work an id is
+    /// now. An id whose chain ends on no row is absent. Empty when no dump is installed.
+    /// </summary>
     public virtual async Task<IReadOnlyDictionary<long, long>> ResolveCanonicalIdsAsync(
         IReadOnlyCollection<long> ids, CancellationToken ct = default)
     {
@@ -994,6 +2134,7 @@ public class MangaBakaLocalStore(
         return (await ResolveChainsAsync(conn, wanted, ct)).ToDictionary(x => x.Key, x => x.Value.Canonical);
     }
 
+    /// <summary>Where each id's <c>merged_with</c> chain ends: that row's id, state and type. Chunked by <see cref="MaxInlineIds"/>.</summary>
     private static async Task<Dictionary<long, (long Canonical, string? State, string? Type)>> ResolveChainsAsync(
         SqliteConnection conn, IReadOnlyList<long> ids, CancellationToken ct)
     {
@@ -1048,71 +2189,148 @@ public class MangaBakaLocalStore(
     }
 
     /// <summary>
-    /// Reads a set of series as browse cards, keeping the order they were given in.
-    ///
-    /// <para>
-    /// This is the hydration half of every path that decides <em>which</em> series to show in
-    /// memory rather than in SQL: browsing the catalogue with filters, and a creator's works. The
-    /// ordering is the caller's, because by the time it gets here the ranking is already decided.
-    /// Column list matches <see cref="GetBrowseAsync"/>'s so the same card renders either way,
-    /// thumbnails included.
-    /// </para>
+    /// The aggregate score (0–100) for each of <paramref name="ids"/> that has one. Ids the dump
+    /// lacks, or holds unscored, are absent from the result.
     /// </summary>
-    /// <param name="contentRatings">
-    /// The caller's allowed ratings, enforced here as well as wherever the ids were chosen. Callers
-    /// that picked their ids through <c>VectorIndex.Matches</c> have already applied it; the ones
-    /// that could not (a creator's works on an instance with no vector index) have nowhere else to,
-    /// and a ceiling that silently stops applying when an unrelated index is missing is the kind of
-    /// hole nobody notices. Null means the caller genuinely has no ceiling.
-    /// </param>
-    public async Task<IReadOnlyList<MangaBakaRecommendation>> GetByIdsAsync(
-        IReadOnlyList<long> ids, IReadOnlyList<string>? contentRatings = null, CancellationToken ct = default)
+    public virtual async Task<IReadOnlyDictionary<long, double>> GetRatingsAsync(
+        IReadOnlyCollection<long> ids, CancellationToken ct = default)
     {
+        var ratings = new Dictionary<long, double>(ids.Count);
         if (ids.Count == 0)
         {
-            return [];
+            return ratings;
         }
 
-        var allowed = contentRatings is { Count: > 0 } && contentRatings.Count < ContentRating.All.Length
-            ? contentRatings
-            : null;
+        _ratingsUsed.Touch();
+        var stamp = DumpStamp();
+        var missing = new HashSet<long>();
+        lock (_ratingsLock)
+        {
+            if (_ratingsStamp != stamp)
+            {
+                _ratings.Clear();
+                _ratingsStamp = stamp;
+            }
+
+            foreach (var id in ids)
+            {
+                if (!_ratings.TryGetValue(id, out var known))
+                {
+                    missing.Add(id);
+                }
+                else if (known is { } score)
+                {
+                    ratings[id] = score;
+                }
+            }
+        }
+
+        if (missing.Count == 0)
+        {
+            return ratings;
+        }
+
+        var read = missing.ToDictionary(id => id, _ => (double?)null);
+        using (var conn = Open())
+        {
+            var source = BrowseSource(conn);
+            foreach (var chunk in missing.Chunk(MaxInlineIds))
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"""
+                    SELECT id, rating FROM {source}
+                    WHERE id IN ({string.Join(",", chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+                      AND rating IS NOT NULL
+                    """;
+                cmd.CommandTimeout = 600;
+                using var reader = await cmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    var (id, score) = (reader.GetInt64(0), reader.GetDouble(1));
+                    ratings[id] = score;
+                    read[id] = score;
+                }
+            }
+        }
+
+        lock (_ratingsLock)
+        {
+            if (_ratingsStamp == stamp)
+            {
+                if (_ratings.Count + read.Count > MaxCachedRatings)
+                {
+                    _ratings.Clear();
+                }
+
+                foreach (var (id, score) in read)
+                {
+                    _ratings[id] = score;
+                }
+            }
+        }
+
+        return ratings;
+    }
+
+    /// <summary>
+    /// Scores <see cref="GetRatingsAsync"/> has looked up, null for an id the dump lacks or holds unscored,
+    /// for the dump file <see cref="_ratingsStamp"/> names. Only the ids asked about, never the whole dump.
+    /// </summary>
+    private readonly Dictionary<long, double?> _ratings = [];
+    private readonly Lock _ratingsLock = new();
+    private readonly IdleStamp _ratingsUsed = new();
+    private string? _ratingsStamp;
+    private const int MaxCachedRatings = 50_000;
+
+    private void ForgetRatingsIfIdle(TimeSpan idleFor)
+    {
+        if (idleFor > TimeSpan.Zero && _ratingsUsed.Idle < idleFor)
+        {
+            return;
+        }
+
+        lock (_ratingsLock)
+        {
+            _ratings.Clear();
+            _ratings.TrimExcess();
+            _ratingsStamp = null;
+        }
+    }
+
+    /// <summary>
+    /// How many of <paramref name="ids"/> carry one of <paramref name="ratings"/> in the dump, by the
+    /// same <c>content_rating IN</c> test <see cref="GetByIdsAsync"/> hydrates with, so a count and the
+    /// page it describes agree. Reads the dump directly, so it also covers series the vector index
+    /// does not hold (unscored titles, novels).
+    /// </summary>
+    public async Task<int> CountWithinRatingsAsync(
+        IReadOnlyList<long> ids, IReadOnlyList<string> ratings, CancellationToken ct = default)
+    {
+        if (ids.Count == 0 || ratings.Count == 0)
+        {
+            return 0;
+        }
 
         using var conn = Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT id, {DisplayTitleSql("series")}, cover_raw_url, year, status, rating, total_chapters,
-                   description, cover_x250_x1, cover_x250_x2, genres
-            FROM series
-            WHERE id IN ({string.Join(",", ids.Take(MaxInlineIds).Select(id => id.ToString(CultureInfo.InvariantCulture)))})
-              AND {(allowed is null ? "1=1" : $"content_rating IN ({string.Join(",", allowed.Select((_, i) => $"$allow{i}"))})")}
-            """;
-        cmd.CommandTimeout = 600;
-        for (var i = 0; allowed is not null && i < allowed.Count; i++)
+        var total = 0;
+        foreach (var chunk in ids.Chunk(MaxInlineIds))
         {
-            cmd.Parameters.AddWithValue($"$allow{i}", allowed[i]);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT COUNT(*) FROM series
+                WHERE id IN ({string.Join(",", chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+                  AND content_rating IN ({string.Join(",", ratings.Select((_, i) => $"$r{i}"))})
+                """;
+            cmd.CommandTimeout = 600;
+            for (var i = 0; i < ratings.Count; i++)
+            {
+                cmd.Parameters.AddWithValue($"$r{i}", ratings[i]);
+            }
+
+            total += Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
         }
 
-        var byId = new Dictionary<long, MangaBakaRecommendation>(ids.Count);
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            var id = reader.GetInt64(0);
-            byId[id] = new MangaBakaRecommendation(
-                id.ToString(CultureInfo.InvariantCulture),
-                GetString(reader, 1) ?? string.Empty,
-                GetString(reader, 2),
-                GetInt(reader, 3),
-                GetString(reader, 7),
-                MangaBakaProvider.MapStatus(GetString(reader, 4)),
-                reader.IsDBNull(5) ? null : reader.GetDouble(5),
-                ParseCount(GetString(reader, 6)),
-                ParseStringArray(GetString(reader, 10)), [], false,
-                null, null,
-                ThumbUrl: GetString(reader, 8),
-                ThumbUrlHiDpi: GetString(reader, 9));
-        }
-
-        return ids.Select(byId.GetValueOrDefault).OfType<MangaBakaRecommendation>().ToList();
+        return total;
     }
 
     /// <summary>
@@ -1149,6 +2367,73 @@ public class MangaBakaLocalStore(
     }
 
     /// <summary>
+    /// MangaBaka's current global popularity rank (1 = most popular) for each id that has one, read
+    /// off the browse table, so unrated, inactive and novel rows the vector index leaves out still
+    /// get their rank. Ids without a rank are absent.
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<long, int>> GetPopularityRanksAsync(
+        IReadOnlyList<long> ids, CancellationToken ct = default)
+    {
+        var ranks = new Dictionary<long, int>();
+        if (ids.Count == 0)
+        {
+            return ranks;
+        }
+
+        using var conn = Open();
+        var source = BrowseSource(conn);
+        foreach (var chunk in ids.Distinct().Chunk(MaxInlineIds))
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                $"SELECT id, popularity_global_current FROM {source} " +
+                $"WHERE popularity_global_current >= 1 AND id IN ({string.Join(",", chunk)})";
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                ranks[reader.GetInt64(0)] = (int)Math.Min(int.MaxValue, reader.GetInt64(1));
+            }
+        }
+
+        return ranks;
+    }
+
+    /// <summary>
+    /// Popularity rank of each series inside <paramref name="maxRank"/> whose anime has aired, read
+    /// off <c>anime_start</c>: <c>has_anime</c> alone also marks announced shows nobody could have
+    /// watched. The ranks come from the browse table's popularity index and the anime range from
+    /// <c>series</c> by id, so this is a few hundred point reads rather than a scan.
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<long, long>> GetAiredAnimeRanksAsync(
+        int maxRank, CancellationToken ct = default)
+    {
+        var ranks = new Dictionary<long, long>();
+        if (maxRank < 1)
+        {
+            return ranks;
+        }
+
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT s.id, b.popularity_global_current
+            FROM {BrowseSource(conn)} b JOIN series s ON s.id = b.id
+            WHERE b.state = 'active' AND b.type != 'novel' AND b.rating IS NOT NULL
+              AND b.cover_raw_url IS NOT NULL AND b.popularity_global_current IS NOT NULL
+              AND b.popularity_global_current BETWEEN 1 AND $max
+              AND s.anime_start IS NOT NULL
+            """;
+        cmd.Parameters.AddWithValue("$max", maxRank);
+        using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            ranks[reader.GetInt64(0)] = reader.GetInt64(1);
+        }
+
+        return ranks;
+    }
+
+    /// <summary>
     /// A catalogue-browse rail for the Discover page: the dump's most-popular / newest /
     /// trending / top-rated titles, independent of the user's library. Each rail is a single
     /// indexed-free full scan (~1.5s), so callers cache the results. Results are deduped by
@@ -1157,9 +2442,10 @@ public class MangaBakaLocalStore(
     /// ordering. Reuses <see cref="MangaBakaRecommendation"/> so the same card/detail/add flow
     /// works — the relation and matched-genre/tag fields are left empty.
     /// </summary>
-    public async Task<IReadOnlyList<MangaBakaRecommendation>> GetBrowseAsync(
+    /// <param name="releasedSince">Leave out anything first published before this day, or undated.</param>
+    public virtual async Task<IReadOnlyList<MangaBakaRecommendation>> GetBrowseAsync(
         BrowseFeed feed, int limit, string? genre = null,
-        RecommendationFilters? filters = null, CancellationToken ct = default)
+        RecommendationFilters? filters = null, CancellationToken ct = default, DateOnly? releasedSince = null)
     {
         if (feed == BrowseFeed.GenreSpotlight && string.IsNullOrWhiteSpace(genre))
         {
@@ -1256,19 +2542,113 @@ public class MangaBakaLocalStore(
         };
 
         using var conn = Open();
+
+        // The ids come from the browse table (or series, before the job has backfilled it) in rail
+        // order; the card columns are then read from series by id. Over-fetch so title-dedupe still
+        // leaves `limit` rows even when filters thin the set.
+        var source = BrowseSource(conn);
+        var initialTake = Math.Min(limit * 5, limit + 24);
+        var ids = await ReadBrowseIdsAsync(conn, source, where, orderBy, feed, genre, filters, releasedSince, initialTake, ct);
+
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        // Hydrate the first limit + 24 ids, and only re-query deeper (up to limit * 5) if title
+        // deduplication falls short and more rows exist in the browse table.
+        var results = new List<MangaBakaRecommendation>(limit);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cards = new Dictionary<long, MangaBakaRecommendation>(ids.Count);
+        await HydrateBrowseCardsAsync(conn, ids, feed, cards, ct);
+
+        foreach (var id in ids)
+        {
+            if (!cards.TryGetValue(id, out var card) || !seen.Add(card.Title.Trim()))
+            {
+                continue; // first sighting is best per the ORDER BY; skip later duplicates
+            }
+
+            results.Add(card);
+            if (results.Count >= limit)
+            {
+                return results;
+            }
+        }
+
+        if (ids.Count < initialTake || initialTake >= limit * 5)
+        {
+            return results;
+        }
+
+        var fullIds = await ReadBrowseIdsAsync(conn, source, where, orderBy, feed, genre, filters, releasedSince, limit * 5, ct);
+        // Walk fullIds from the start so tied sort keys follow the exact same order as a single
+        // limit * 5 query, while reusing cards already hydrated during pass 1.
+        results.Clear();
+        seen.Clear();
+        var cursor = 0;
+        while (results.Count < limit && cursor < fullIds.Count)
+        {
+            var chunkSize = Math.Max(32, ((limit - results.Count) * 2) + 16);
+            var end = Math.Min(fullIds.Count, cursor + chunkSize);
+            var batch = new List<long>(end - cursor);
+            for (var i = cursor; i < end; i++)
+            {
+                if (!cards.ContainsKey(fullIds[i]))
+                {
+                    batch.Add(fullIds[i]);
+                }
+            }
+
+            if (batch.Count > 0)
+            {
+                await HydrateBrowseCardsAsync(conn, batch, feed, cards, ct);
+            }
+
+            for (var i = cursor; i < end && results.Count < limit; i++)
+            {
+                if (!cards.TryGetValue(fullIds[i], out var card) || !seen.Add(card.Title.Trim()))
+                {
+                    continue;
+                }
+
+                results.Add(card);
+            }
+
+            cursor = end;
+        }
+
+        return results;
+    }
+
+    private static async Task<List<long>> ReadBrowseIdsAsync(
+        SqliteConnection conn,
+        string source,
+        string where,
+        string orderBy,
+        BrowseFeed feed,
+        string? genre,
+        RecommendationFilters filters,
+        DateOnly? releasedSince,
+        int take,
+        CancellationToken ct)
+    {
+        var ids = new List<long>(take);
         using var cmd = conn.CreateCommand();
-        // Optional user filters (year/status/type/rating/chapters/genre) from the expanded view.
-        var filterClause = filters.BuildClause(cmd, "series");
-        // Over-fetch so title-dedupe still leaves `limit` rows even when filters thin the set.
+        var filterClause = filters.BuildClause(cmd, source);
+        if (releasedSince is { } since)
+        {
+            filterClause += " AND published_start_date >= $since";
+            cmd.Parameters.AddWithValue("$since", since.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
         cmd.CommandText = $"""
-            SELECT id, {DisplayTitleSql("series")}, cover_raw_url, year, status, rating, total_chapters, description,
-                   cover_x250_x1, cover_x250_x2
-            FROM series
+            SELECT id FROM {source}
             WHERE {where}{filterClause}
-            ORDER BY {orderBy}
+            ORDER BY {orderBy}, id
             LIMIT $take
             """;
-        cmd.Parameters.AddWithValue("$take", limit * 5);
+        cmd.Parameters.AddWithValue("$take", take);
         if (feed == BrowseFeed.New)
         {
             cmd.Parameters.AddWithValue("$today", DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
@@ -1278,20 +2658,185 @@ public class MangaBakaLocalStore(
             cmd.Parameters.AddWithValue("$genre", $"%\"{genre}\"%");
         }
 
-        var results = new List<MangaBakaRecommendation>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var title = GetString(reader, 1) ?? string.Empty;
-            if (!seen.Add(title.Trim()))
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
+    }
+
+    /// <summary>
+    /// Collects popularity-ranked candidate ids for multiple genres in a single pass over the browse
+    /// table (stopping once every genre reaches <c>limit + 24</c>) and hydrates the deduplicated union
+    /// of distinct series once in batch. Any genre that still falls short after title deduplication
+    /// falls back to <see cref="GetBrowseAsync"/> for its deeper tail.
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<string, IReadOnlyList<MangaBakaRecommendation>>> GetGenreBrowseBatchAsync(
+        IReadOnlyList<string> genres, int limit, RecommendationFilters? filters = null, CancellationToken ct = default)
+    {
+        var result = new Dictionary<string, IReadOnlyList<MangaBakaRecommendation>>(genres.Count, StringComparer.OrdinalIgnoreCase);
+        if (genres.Count == 0 || limit <= 0)
+        {
+            return result;
+        }
+
+        if (string.IsNullOrEmpty(options.DatabasePath) || !File.Exists(options.DatabasePath))
+        {
+            foreach (var g in genres)
             {
-                continue; // first sighting is best per the ORDER BY; skip later duplicates
+                result[g] = await GetBrowseAsync(BrowseFeed.GenreSpotlight, limit, g, filters, ct);
             }
 
-            results.Add(new MangaBakaRecommendation(
-                reader.GetInt64(0).ToString(CultureInfo.InvariantCulture),
-                title,
+            return result;
+        }
+
+        filters ??= RecommendationFilters.None;
+        const string baseWhere =
+            "state = 'active' AND type != 'novel' " +
+            "AND rating IS NOT NULL AND cover_raw_url IS NOT NULL AND title NOT LIKE 'unknown title%' " +
+            "AND popularity_global_current IS NOT NULL";
+
+        var initialTake = Math.Min(limit * 5, limit + 24);
+        var quoted = new string[genres.Count];
+        var idsByGenre = new List<long>[genres.Count];
+        var active = new List<int>(genres.Count);
+        for (var g = 0; g < genres.Count; g++)
+        {
+            quoted[g] = $"\"{genres[g]}\"";
+            idsByGenre[g] = new List<long>(initialTake);
+            active.Add(g);
+        }
+
+        var distinctIds = new List<long>();
+        var distinctSet = new HashSet<long>();
+
+        using var conn = Open();
+        var source = BrowseSource(conn);
+        using (var cmd = conn.CreateCommand())
+        {
+            var filterClause = filters.BuildClause(cmd, source);
+            cmd.CommandText = $"""
+                SELECT id, genres FROM {source}
+                WHERE {baseWhere}{filterClause}
+                ORDER BY popularity_global_current ASC, id
+                """;
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var genresJson = GetString(reader, 1);
+                if (string.IsNullOrEmpty(genresJson))
+                {
+                    continue;
+                }
+
+                var id = reader.GetInt64(0);
+                var matchedAny = false;
+                for (var k = active.Count - 1; k >= 0; k--)
+                {
+                    var g = active[k];
+                    if (genresJson.Contains(quoted[g], StringComparison.OrdinalIgnoreCase))
+                    {
+                        matchedAny = true;
+                        var list = idsByGenre[g];
+                        list.Add(id);
+                        if (list.Count >= initialTake)
+                        {
+                            active.RemoveAt(k);
+                        }
+                    }
+                }
+
+                if (matchedAny && distinctSet.Add(id))
+                {
+                    distinctIds.Add(id);
+                }
+
+                if (active.Count == 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        var cards = new Dictionary<long, MangaBakaRecommendation>(distinctIds.Count);
+        if (distinctIds.Count > 0)
+        {
+            foreach (var chunk in distinctIds.Chunk(MaxInlineIds))
+            {
+                await HydrateBrowseCardsAsync(conn, chunk, BrowseFeed.GenreSpotlight, cards, ct);
+            }
+        }
+
+        List<string>? shortGenres = null;
+        for (var g = 0; g < genres.Count; g++)
+        {
+            var ids = idsByGenre[g];
+            var list = new List<MangaBakaRecommendation>(limit);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in ids)
+            {
+                if (!cards.TryGetValue(id, out var card) || !seen.Add(card.Title.Trim()))
+                {
+                    continue;
+                }
+
+                list.Add(card);
+                if (list.Count >= limit)
+                {
+                    break;
+                }
+            }
+
+            if (list.Count < limit && ids.Count >= initialTake && initialTake < limit * 5)
+            {
+                (shortGenres ??= []).Add(genres[g]);
+            }
+            else
+            {
+                result[genres[g]] = list;
+            }
+        }
+
+        if (shortGenres is not null)
+        {
+            foreach (var g in shortGenres)
+            {
+                result[g] = await GetBrowseAsync(BrowseFeed.GenreSpotlight, limit, g, filters, ct);
+            }
+        }
+
+        return result;
+    }
+
+    private static async Task HydrateBrowseCardsAsync(
+        SqliteConnection conn,
+        IReadOnlyCollection<long> ids,
+        BrowseFeed feed,
+        Dictionary<long, MangaBakaRecommendation> cards,
+        CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        using var hydrate = conn.CreateCommand();
+        hydrate.CommandText = $"""
+            SELECT id, {DisplayTitleSql("series")}, cover_raw_url, year, status, rating, total_chapters, description,
+                   cover_x250_x1, cover_x250_x2, popularity_global_current, popularity_global_history_1mo,
+                   {ThumbHashSql(conn)}
+            FROM series
+            WHERE id IN ({string.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+            """;
+        using var reader = await hydrate.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var id = reader.GetInt64(0);
+            cards[id] = new MangaBakaRecommendation(
+                id.ToString(CultureInfo.InvariantCulture),
+                GetString(reader, 1) ?? string.Empty,
                 GetString(reader, 2),
                 GetInt(reader, 3),
                 GetString(reader, 7),
@@ -1301,23 +2846,50 @@ public class MangaBakaLocalStore(
                 [], [], false,
                 null, null,
                 ThumbUrl: GetString(reader, 8),
-                ThumbUrlHiDpi: GetString(reader, 9)));
-            if (results.Count >= limit)
+                ThumbUrlHiDpi: GetString(reader, 9),
+                ThumbHash: GetString(reader, 12))
             {
-                break;
-            }
+                Climb = feed == BrowseFeed.Trending ? ClimbOf(GetInt(reader, 10), GetInt(reader, 11)) : null,
+            };
         }
-
-        return results;
     }
+
+    /// <summary>Places climbed from a month ago to now; null when either rank is missing or it fell.</summary>
+    internal static int? ClimbOf(int? current, int? monthAgo) =>
+        current is { } now && monthAgo is { } then && then > now ? then - now : null;
 
     /// <summary>
     /// Rich detail for one series (full description, categorized tags, cross-links, per-source
     /// ratings, publishers) for the Discover detail card. Follows merged rows to the canonical
     /// entry, same as <see cref="GetAsync"/>. Returns null when the id is unknown.
     /// </summary>
+    private readonly ConcurrentDictionary<long, (string Stamp, MangaBakaDetail? Detail)> _detailCache = new();
+    private readonly IdleStamp _detailCacheUsed = new();
+
+    /// <summary>Drops cached detail rows when nothing has read them for <paramref name="idleFor"/>.</summary>
+    public bool ReleaseDetailCacheIfIdle(TimeSpan idleFor)
+    {
+        if (_detailCache.IsEmpty || (idleFor > TimeSpan.Zero && _detailCacheUsed.Idle < idleFor))
+        {
+            return false;
+        }
+
+        _detailCache.Clear();
+        return true;
+    }
+
+    internal int DetailCacheCount => _detailCache.Count;
+
     public async Task<MangaBakaDetail?> GetDetailAsync(long id, CancellationToken ct = default)
     {
+        _detailCacheUsed.Touch();
+        var stamp = DumpStamp();
+        if (_detailCache.TryGetValue(id, out var cached) && string.Equals(cached.Stamp, stamp, StringComparison.Ordinal))
+        {
+            return cached.Detail;
+        }
+
+        MangaBakaDetail? detail = null;
         using var conn = Open();
         for (var hop = 0; hop < 5; hop++)
         {
@@ -1338,7 +2910,7 @@ public class MangaBakaLocalStore(
             using var reader = await cmd.ExecuteReaderAsync(ct);
             if (!await reader.ReadAsync(ct))
             {
-                return null;
+                break;
             }
 
             if (GetString(reader, 1) == "merged" && long.TryParse(GetString(reader, 2), out var canonical))
@@ -1349,13 +2921,20 @@ public class MangaBakaLocalStore(
 
             if (GetString(reader, 9) == "novel")
             {
-                return null;
+                break;
             }
 
-            return MapDetail(reader);
+            detail = MapDetail(reader);
+            break;
         }
 
-        return null;
+        if (_detailCache.Count >= 64)
+        {
+            _detailCache.Clear();
+        }
+
+        _detailCache[id] = (stamp, detail);
+        return detail;
     }
 
     private static MangaBakaDetail MapDetail(SqliteDataReader reader)
@@ -1387,6 +2966,12 @@ public class MangaBakaLocalStore(
         if (malId is int mal)
         {
             links.Add(new("myanimelist", $"https://myanimelist.net/manga/{mal}"));
+        }
+
+        var kitsuId = GetInt(reader, 31);
+        if (kitsuId is int kitsu)
+        {
+            links.Add(new("kitsu", $"https://kitsu.app/manga/{kitsu}"));
         }
 
         if (GetString(reader, 26) is { Length: > 0 } mangaUpdates)
@@ -1422,7 +3007,7 @@ public class MangaBakaLocalStore(
             links,
             malId,
             aniListId,
-            GetInt(reader, 31),
+            kitsuId,
             GetInt(reader, 27) == 1,
             GetString(reader, 28) ?? string.Empty,
             GetString(reader, 29) ?? string.Empty);
@@ -1693,7 +3278,7 @@ public class MangaBakaLocalStore(
     /// External manga id -> canonical MangaBaka id, for the ids that resolve.
     /// <para>
     /// Chunked <c>IN (...)</c> rather than a temp table or a join, because queries open the dump
-    /// read-only. Each column has a partial index (<c>ix_ext_*</c>), built by
+    /// read-only. Each column has a partial index (<c>mb_ext_*</c> on the browse table), built by
     /// <see cref="MangaBakaDumpService"/> on the staged file at install and backfilled on the live
     /// one at startup, so a chunk is an index lookup rather than a scan.
     /// </para>
@@ -1721,6 +3306,7 @@ public class MangaBakaLocalStore(
         var pending = new List<(long External, long SeriesId)>();
 
         using var conn = Open();
+        var table = BrowseSource(conn);
         const int chunkSize = 500;
         for (var offset = 0; offset < wanted.Count; offset += chunkSize)
         {
@@ -1728,7 +3314,7 @@ public class MangaBakaLocalStore(
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"""
                 SELECT {column}, id, state, merged_with, type
-                FROM series
+                FROM {table}
                 WHERE {column} IN ({string.Join(",", chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
                 """;
             cmd.CommandTimeout = 600;
@@ -1774,7 +3360,7 @@ public class MangaBakaLocalStore(
     /// MangaUpdates slug -> canonical MangaBaka id. <c>source_manga_updates_id</c> is text, so this is a
     /// separate parameterized lookup rather than another column in the numeric one. Slugs are lowercase
     /// base36 and the dump is lowercase apart from a couple of stray rows, so both sides are compared
-    /// lowercased, through the expression index <c>ix_ext_mangaupdates</c>. The <c>IS NOT NULL</c> term
+    /// lowercased, through the expression index <c>mb_ext_mangaupdates</c>. The <c>IS NOT NULL</c> term
     /// is what lets SQLite prove the partial index applies. Keys of the result are lowercase.
     /// </summary>
     public virtual async Task<IReadOnlyDictionary<string, long>> GetIdsByMangaUpdatesIdsAsync(
@@ -1794,6 +3380,7 @@ public class MangaBakaLocalStore(
         var pending = new List<(string External, long SeriesId)>();
 
         using var conn = Open();
+        var source = BrowseSource(conn);
         const int chunkSize = 500;
         for (var offset = 0; offset < wanted.Count; offset += chunkSize)
         {
@@ -1808,7 +3395,7 @@ public class MangaBakaLocalStore(
 
             cmd.CommandText = $"""
                 SELECT lower(source_manga_updates_id), id, state, merged_with, type
-                FROM series
+                FROM {source}
                 WHERE source_manga_updates_id IS NOT NULL
                   AND lower(source_manga_updates_id) IN ({string.Join(",", names)})
                 """;
@@ -1890,9 +3477,69 @@ public class MangaBakaLocalStore(
     private SqliteConnection Open()
     {
         // Pooling=False keeps handles off the file so the nightly swap can replace it.
-        var conn = new SqliteConnection($"Data Source={options.DatabasePath};Mode=ReadOnly;Pooling=False");
-        conn.Open();
+        var conn = OpenStamped(options.DatabasePath);
+        _lastOpened.Touch();
+        Volatile.Write(ref _openedSinceDrop, 1);
         return conn;
+    }
+
+    internal static SqliteConnection OpenStamped(string databasePath)
+    {
+        var before = TryStampFile(databasePath);
+        var conn = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
+        try
+        {
+            conn.Open();
+        }
+        catch
+        {
+            conn.Dispose();
+            throw;
+        }
+
+        if (before is not null && TryStampFile(databasePath) is { } after && before == after)
+        {
+            ConnectionStamps.AddOrUpdate(conn, before);
+        }
+
+        return conn;
+    }
+
+    internal static async Task<SqliteConnection> OpenStampedAsync(string databasePath, CancellationToken ct)
+    {
+        var before = TryStampFile(databasePath);
+        var conn = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
+        try
+        {
+            await conn.OpenAsync(ct);
+        }
+        catch
+        {
+            conn.Dispose();
+            throw;
+        }
+
+        if (before is not null && TryStampFile(databasePath) is { } after && before == after)
+        {
+            ConnectionStamps.AddOrUpdate(conn, before);
+        }
+
+        return conn;
+    }
+
+    /// <summary>
+    /// <see cref="BuildMatchExpression"/> for the query as typed, OR'd with its Simplified and
+    /// Traditional Chinese forms, since the index holds each title in the script it was written in.
+    /// </summary>
+    internal static string? BuildScriptMatchExpression(string query)
+    {
+        var expressions = ChineseScript.Variants(query).Select(BuildMatchExpression).OfType<string>().ToList();
+        return expressions.Count switch
+        {
+            0 => null,
+            1 => expressions[0],
+            _ => string.Join(" OR ", expressions.Select(e => $"({e})")),
+        };
     }
 
     /// <summary>Turns free text into an FTS5 expression: each token quoted, last token as prefix.</summary>
@@ -2127,6 +3774,35 @@ public class MangaBakaLocalStore(
         }
     }
 
+    /// <summary>Every title in a <c>titles</c> JSON array, primary or not, in any language.</summary>
+    private static IEnumerable<string> ParseAllTitles(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            return doc.RootElement.EnumerateArray()
+                .Select(e => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("title", out var t) &&
+                             t.ValueKind == JsonValueKind.String ? t.GetString() : null)
+                .OfType<string>()
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>A BCP-47 code whose script subtag is Latin — MangaBaka's romanizations ("ja-Latn").</summary>
     private static bool IsRomanization(string? language) =>
         language is not null && language.EndsWith("-latn", StringComparison.OrdinalIgnoreCase);
@@ -2166,6 +3842,98 @@ public class MangaBakaLocalStore(
             : null;
     }
 
+    private sealed record DumpFileStamp(string Path, long Ticks, long Length);
+
+    private static readonly ConditionalWeakTable<SqliteConnection, DumpFileStamp> ConnectionStamps = new();
+
+    private static readonly ConcurrentDictionary<string, (long Ticks, long Length, bool HasColumn)>
+        ThumbHashColumnCache = new(StringComparer.Ordinal);
+
+    private static readonly ConcurrentDictionary<string, (long Ticks, long Length, string Table)>
+        BrowseSourceCache = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Cached mirror of <see cref="MangaBakaDumpService.BrowseSource"/> keyed by the dump file's
+    /// path, length and write time so hot browse and lookup queries do not probe <c>sqlite_master</c>
+    /// on every connection open.
+    /// </summary>
+    internal static string BrowseSource(SqliteConnection conn)
+    {
+        if (ConnectionStamps.TryGetValue(conn, out var stamp))
+        {
+            if (BrowseSourceCache.TryGetValue(stamp.Path, out var cached)
+                && cached.Ticks == stamp.Ticks && cached.Length == stamp.Length)
+            {
+                return cached.Table;
+            }
+
+            var table = MangaBakaDumpService.BrowseSource(conn);
+            if (BrowseSourceCache.Count > 32)
+            {
+                BrowseSourceCache.Clear();
+            }
+
+            BrowseSourceCache[stamp.Path] = (stamp.Ticks, stamp.Length, table);
+            return table;
+        }
+
+        return MangaBakaDumpService.BrowseSource(conn);
+    }
+
+    private static DumpFileStamp? TryStampFile(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || string.Equals(path, ":memory:", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var info = new FileInfo(path);
+        return info.Exists ? new DumpFileStamp(path, info.LastWriteTimeUtc.Ticks, info.Length) : null;
+    }
+
+    /// <summary>
+    /// <c>cover_raw_thumbhash</c> when this connection's <c>series</c> has it, else a NULL in its
+    /// place, so a dump without the column loses the placeholders rather than every card.
+    /// </summary>
+    internal static string ThumbHashSql(SqliteConnection conn)
+    {
+        if (ConnectionStamps.TryGetValue(conn, out var stamp))
+        {
+            if (ThumbHashColumnCache.TryGetValue(stamp.Path, out var cached)
+                && cached.Ticks == stamp.Ticks && cached.Length == stamp.Length)
+            {
+                return cached.HasColumn ? "cover_raw_thumbhash" : "NULL AS cover_raw_thumbhash";
+            }
+
+            var hasColumn = ProbeThumbHashColumn(conn);
+            if (ThumbHashColumnCache.Count > 32)
+            {
+                ThumbHashColumnCache.Clear();
+            }
+
+            ThumbHashColumnCache[stamp.Path] = (stamp.Ticks, stamp.Length, hasColumn);
+            return hasColumn ? "cover_raw_thumbhash" : "NULL AS cover_raw_thumbhash";
+        }
+
+        return ProbeThumbHashColumn(conn) ? "cover_raw_thumbhash" : "NULL AS cover_raw_thumbhash";
+    }
+
+    private static bool ProbeThumbHashColumn(SqliteConnection conn)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM series LIMIT 0";
+        using var reader = cmd.ExecuteReader();
+        for (var i = 0; i < reader.FieldCount; i++)
+        {
+            if (string.Equals(reader.GetName(i), "cover_raw_thumbhash", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// SQL for the display title of <paramref name="alias"/>.series: the primary "en" entry from
     /// its <c>titles</c> JSON when there is one, else the dump's raw <c>title</c> column. Mirrors
@@ -2188,245 +3956,4 @@ public class MangaBakaLocalStore(
 
     private static int? GetInt(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetInt32(ordinal);
-
-    public virtual async Task<IReadOnlySet<long>> GetOwnedEditionIdsAsync(
-        IReadOnlyCollection<long> owned, IReadOnlyCollection<long> candidates, CancellationToken ct = default)
-    {
-        var found = new HashSet<long>();
-        if (owned.Count == 0 || candidates.Count == 0 || !File.Exists(options.DatabasePath))
-        {
-            return found;
-        }
-
-        var rows = new Dictionary<long, (string? Type, string Native, double? Chapters, string? RawRels)>();
-        using var conn = Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText =
-            "SELECT id, type, native_title, total_chapters, relationships_v2 FROM series " +
-            $"WHERE id IN ({string.Join(",", owned.Concat(candidates).Distinct())})";
-        using (var reader = await cmd.ExecuteReaderAsync(ct))
-        {
-            while (await reader.ReadAsync(ct))
-            {
-                var rawNative = GetString(reader, 2);
-                var native = StripWhiteSpace(rawNative);
-                var chapters = double.TryParse(GetString(reader, 3), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
-                    && double.IsFinite(n) ? n : (double?)null;
-                rows[reader.GetInt64(0)] = (GetString(reader, 1), native, chapters, GetString(reader, 4));
-            }
-        }
-
-        var ownedSet = owned.ToHashSet();
-        var ownedKeys = new HashSet<(string Type, string Native)>(OwnedKeyComparer.Instance);
-        var parsedAlts = new Dictionary<long, IReadOnlyList<long>>();
-        IReadOnlyList<long> AltsOf(long rowId, string? rawRels)
-        {
-            if (parsedAlts.TryGetValue(rowId, out var cached))
-            {
-                return cached;
-            }
-
-            var alts = rawRels is { Length: > 0 } && rawRels.Contains("alternative", StringComparison.OrdinalIgnoreCase)
-                ? FranchiseGraph.AlternativeTargets(rawRels)
-                : [];
-            parsedAlts[rowId] = alts;
-            return alts;
-        }
-
-        var reverseAlternatives = new Dictionary<long, List<long>>();
-        foreach (var other in ownedSet)
-        {
-            if (!rows.TryGetValue(other, out var mine) || mine.Native.Length < 2)
-            {
-                continue;
-            }
-
-            ownedKeys.Add((mine.Type ?? string.Empty, mine.Native));
-            var alts = AltsOf(other, mine.RawRels);
-            if (alts.Count == 0)
-            {
-                continue;
-            }
-
-            foreach (var target in alts)
-            {
-                if (!reverseAlternatives.TryGetValue(target, out var list))
-                {
-                    reverseAlternatives[target] = list = [];
-                }
-
-                list.Add(other);
-            }
-        }
-
-        if (ownedKeys.Count == 0)
-        {
-            return found;
-        }
-
-        foreach (var id in candidates)
-        {
-            if (ownedSet.Contains(id) || !rows.TryGetValue(id, out var pick) || pick.Native.Length < 2
-                || pick.Chapters is not double length
-                || !ownedKeys.Contains((pick.Type ?? string.Empty, pick.Native)))
-            {
-                continue;
-            }
-
-            var alts = AltsOf(id, pick.RawRels);
-            if (MatchesAny(alts, pick, length, ownedSet, rows)
-                || (reverseAlternatives.TryGetValue(id, out var linked) && MatchesAny(linked, pick, length, ownedSet, rows)))
-            {
-                found.Add(id);
-            }
-        }
-
-        return found;
-
-        static bool MatchesAny(
-            IReadOnlyList<long> others,
-            (string? Type, string Native, double? Chapters, string? RawRels) pick,
-            double length,
-            HashSet<long> ownedSet,
-            Dictionary<long, (string? Type, string Native, double? Chapters, string? RawRels)> rows)
-        {
-            foreach (var other in others)
-            {
-                if (ownedSet.Contains(other)
-                    && rows.TryGetValue(other, out var mine)
-                    && string.Equals(pick.Type, mine.Type, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(pick.Native, mine.Native, StringComparison.OrdinalIgnoreCase)
-                    && length <= (mine.Chapters ?? UnknownOwnedPilotChapters))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// What a shortlist needs for each stored id: the canonical work it now is and that work's card.
-    /// <para>
-    /// Two steps. Canonical ids are resolved with no ceiling (<see cref="ResolveChainsAsync"/>),
-    /// because a merged pointer row usually carries no rating of its own and a ceiling there would
-    /// drop every merged entry. Only then are the canonical rows hydrated, under the ceiling, in the
-    /// same shape as <see cref="GetByIdsAsync"/>, so a null rating is hidden under any ceiling.
-    /// </para>
-    /// <para>
-    /// An id whose chain ends on no row, a removed row or a novel comes back with a null
-    /// <see cref="MangaBakaShortlistRow.Item"/>. An id whose canonical row is active but above the
-    /// ceiling is left out of the result entirely. A null ceiling hydrates everything. Empty when
-    /// no dump is installed.
-    /// </para>
-    /// </summary>
-    public virtual async Task<IReadOnlyDictionary<long, MangaBakaShortlistRow>> GetShortlistRowsAsync(
-        IReadOnlyCollection<long> ids, IReadOnlyList<string>? contentRatings, CancellationToken ct = default)
-    {
-        var result = new Dictionary<long, MangaBakaShortlistRow>();
-        var wanted = ids.Where(id => id > 0).Distinct().Take(MaxInlineIds).ToList();
-        if (wanted.Count == 0 || !await IsAvailableAsync(ct))
-        {
-            return result;
-        }
-
-        using var conn = Open();
-        var chains = await ResolveChainsAsync(conn, wanted, ct);
-        var canonicalIds = chains.Values
-            .Where(r => r.State == "active" && r.Type != "novel")
-            .Select(r => r.Canonical).Distinct().ToList();
-        var items = canonicalIds.Count == 0
-            ? new Dictionary<long, MangaBakaRecommendation>()
-            : (await GetByIdsAsync(canonicalIds, contentRatings ?? ContentRating.All, ct))
-                .ToDictionary(r => long.Parse(r.ProviderId, CultureInfo.InvariantCulture));
-
-        var withAnime = new HashSet<long>();
-        if (items.Count > 0)
-        {
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"""
-                SELECT id FROM series
-                WHERE id IN ({string.Join(",", items.Keys.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
-                  AND (anime_start IS NOT NULL OR anime_end IS NOT NULL)
-                """;
-            using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-            {
-                withAnime.Add(reader.GetInt64(0));
-            }
-        }
-
-        foreach (var id in wanted)
-        {
-            if (!chains.TryGetValue(id, out var row))
-            {
-                result[id] = new MangaBakaShortlistRow(id, null, null);
-            }
-            else if (row.State != "active" || row.Type == "novel")
-            {
-                result[id] = new MangaBakaShortlistRow(row.Canonical, row.State, null);
-            }
-            else if (items.TryGetValue(row.Canonical, out var item))
-            {
-                result[id] = new MangaBakaShortlistRow(
-                    row.Canonical, row.State, item, row.Type, withAnime.Contains(row.Canonical));
-            }
-        }
-
-        return result;
-    }
-
-    private sealed class OwnedKeyComparer : IEqualityComparer<(string Type, string Native)>
-    {
-        public static readonly OwnedKeyComparer Instance = new();
-
-        public bool Equals((string Type, string Native) x, (string Type, string Native) y) =>
-            string.Equals(x.Type, y.Type, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(x.Native, y.Native, StringComparison.OrdinalIgnoreCase);
-
-        public int GetHashCode((string Type, string Native) obj) =>
-            HashCode.Combine(
-                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Type),
-                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Native));
-    }
-
-    private static string StripWhiteSpace(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        var hasWs = false;
-        for (var i = 0; i < value.Length; i++)
-        {
-            if (char.IsWhiteSpace(value[i]))
-            {
-                hasWs = true;
-                break;
-            }
-        }
-
-        if (!hasWs)
-        {
-            return value;
-        }
-
-        Span<char> scratch = value.Length <= 256 ? stackalloc char[value.Length] : new char[value.Length];
-        var len = 0;
-        for (var i = 0; i < value.Length; i++)
-        {
-            var c = value[i];
-            if (!char.IsWhiteSpace(c))
-            {
-                scratch[len++] = c;
-            }
-        }
-
-        return new string(scratch[..len]);
-    }
-
-    /// <summary>The longest an owned pilot with no chapter count is taken to be.</summary>
-    public const int UnknownOwnedPilotChapters = 3;
 }

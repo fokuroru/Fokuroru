@@ -24,7 +24,7 @@ public static class WeeklyReasons
 
 /// <summary>One chosen pick before it is stored.</summary>
 public sealed record WeeklySelection(
-    RankedRecommendationPick Pick,
+    WeeklyCandidate Pick,
     WeeklyPickSource Source,
     string ReasonKey,
     string? ReasonTerm,
@@ -43,14 +43,14 @@ public sealed record WeeklySelection(
 /// it (saved seeds the weekly selection may not use). Its first page and top 200 are what is avoided.
 /// </param>
 public sealed record WeeklySelectorInput(
-    IReadOnlyList<RankedRecommendationPick> Shelf,
+    IReadOnlyList<WeeklyCandidate> Shelf,
     IReadOnlyList<(long Id, int? Franchise)> ShelfRelated,
-    IReadOnlyList<RankedRecommendationPick> Focus,
+    IReadOnlyList<WeeklyCandidate> Focus,
     IReadOnlyList<long> FocusSeeds,
     string? FocusTerm,
     IReadOnlySet<long> Excluded,
     IReadOnlySet<int> ExcludedFranchises,
-    IReadOnlyList<RankedRecommendationPick>? VisibleShelf = null);
+    IReadOnlyList<WeeklyCandidate>? VisibleShelf = null);
 
 /// <summary>
 /// Chooses a week's picks from two rankings of the same engine: the whole shelf and a focused group
@@ -106,7 +106,7 @@ public static class DiscoverWeeklySelector
         blockedFranchises.UnionWith(firstPage.Select(p => p.FranchiseId).OfType<int>());
         blockedFranchises.UnionWith(input.ShelfRelated.Select(r => r.Franchise).OfType<int>());
 
-        bool Eligible(RankedRecommendationPick c) =>
+        bool Eligible(WeeklyCandidate c) =>
             !blocked.Contains(c.SeriesId)
             && (c.FranchiseId is not int f || !blockedFranchises.Contains(f))
             && picks.All(p => p.Pick.SeriesId != c.SeriesId
@@ -193,7 +193,7 @@ public static class DiscoverWeeklySelector
 
     /// <summary>The strongest reason a pick has, naming the reader's own titles where it can.</summary>
     internal static (string Key, string? Term, IReadOnlyList<long> Ids) ReasonFor(
-        RankedRecommendationPick pick, IReadOnlyList<long> focusSeeds, string? focusTerm)
+        WeeklyCandidate pick, IReadOnlyList<long> focusSeeds, string? focusTerm)
     {
         if (pick.FeelSeedIds is { Count: > 0 } feel)
         {

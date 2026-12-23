@@ -35,7 +35,7 @@ public record PrebuiltIndexManifest
 /// Outcome of one install attempt, for logs and the settings UI.
 /// <para>
 /// <see cref="Reason"/> is a server message catalogue key, not display text; this project has no
-/// <c>ILocalizer</c> (see <c>CLAUDE.md</c>'s directory ownership), so the caller in <c>Maki.Api</c>
+/// <c>ILocalizer</c> (see <c>AGENTS.md</c>'s directory ownership), so the caller in <c>Maki.Api</c>
 /// renders it. <c>Install failed: {ex.Message}</c> is the one exception: it embeds a raw exception
 /// message and stays unconverted, same as every other site in this codebase that does that.
 /// </para>
@@ -63,6 +63,17 @@ public class PrebuiltIndexInstaller(
     ILogger<PrebuiltIndexInstaller> logger)
 {
     public const string HttpClientName = "prebuilt-index";
+
+    /// <summary>The reason an install answers when the index on disk is already as new as the published one.</summary>
+    public const string CurrentReason = "install.prebuiltIndex.current";
+
+    /// <summary>The reason a second install answers while one is already downloading.</summary>
+    public const string AlreadyRunningReason = "install.alreadyRunning";
+
+    private readonly SemaphoreSlim _installGate = new(1, 1);
+
+    /// <summary>True while a download is in flight.</summary>
+    public bool Installing => _installGate.CurrentCount == 0;
 
     /// <summary>
     /// Where the artifact for the configured model is published, unless overridden in settings.
@@ -165,11 +176,17 @@ public class PrebuiltIndexInstaller(
 
         if (!force && !await IsNewerThanLocalAsync(manifest, ct))
         {
-            return new PrebuiltIndexResult(false, "install.prebuiltIndex.current");
+            return new PrebuiltIndexResult(false, CurrentReason);
         }
 
         Directory.CreateDirectory(options.StagingDirectory);
         var staging = Path.Combine(options.StagingDirectory, "embeddings.db.partial");
+
+        if (!_installGate.Wait(0))
+        {
+            return new PrebuiltIndexResult(false, AlreadyRunningReason);
+        }
+
         try
         {
             await DownloadAndDecompressAsync(client, manifest, staging, ct);
@@ -182,7 +199,16 @@ public class PrebuiltIndexInstaller(
                 return new PrebuiltIndexResult(false, "install.prebuiltIndex.indexingStartedMidDownload");
             }
 
-            await cache.SwapDatabaseAsync(staging, ct);
+            // Checked against the manifest above; recorded in the file so the next freshness check
+            // can tell this model's vectors from another's.
+            EmbeddingStore.StampModelVersion(staging, options.ModelVersion);
+            // Validation just counted it, so the live file never has to.
+            EmbeddingStore.StampVectorCount(staging, rows);
+            if (!await cache.SwapDatabaseAsync(staging, ct))
+            {
+                return new PrebuiltIndexResult(false, "install.prebuiltIndex.indexingRunning");
+            }
+
             await settings.SetAsync(
                 SettingKeys.RecommendationsPrebuiltGeneratedAt,
                 (manifest.GeneratedAt ?? DateTime.UtcNow).ToString("O", CultureInfo.InvariantCulture),
@@ -199,6 +225,7 @@ public class PrebuiltIndexInstaller(
         finally
         {
             TryDelete(staging);
+            _installGate.Release();
         }
     }
 
@@ -213,6 +240,14 @@ public class PrebuiltIndexInstaller(
         if (localCount < MinRows)
         {
             return true; // nothing worth keeping
+        }
+
+        // Vectors from another model rank as noise against this model's queries, however many there
+        // are and whenever they were installed.
+        store.EnsureSchema();
+        if (!string.Equals(store.GetModelVersion(), options.ModelVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
         }
 
         var installedAt = await settings.GetAsync(SettingKeys.RecommendationsPrebuiltGeneratedAt, ct);
@@ -276,6 +311,16 @@ public class PrebuiltIndexInstaller(
             {
                 throw new InvalidOperationException($"downloaded index failed its integrity check ({result})");
             }
+        }
+
+        // The manifest is the publisher's claim; the file's own record is what the vectors really
+        // are. An artifact that never stamped one is accepted, since the stamp is written by the
+        // install itself for those.
+        if (EmbeddingStore.ReadModelVersion(staging) is { Length: > 0 } stamped
+            && !string.Equals(stamped, options.ModelVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"downloaded index holds vectors from model {stamped}, this install uses {options.ModelVersion}");
         }
 
         using var stats = conn.CreateCommand();

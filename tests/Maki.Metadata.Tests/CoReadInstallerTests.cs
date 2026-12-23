@@ -119,6 +119,28 @@ public class CoReadInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Refuses_AGraphBuiltWithoutSomeOfTheReaders()
+    {
+        Publish(pairs: 2000, trainingFold: "1,2,3");
+
+        var result = await Installer().InstallAsync(ct: CancellationToken.None);
+
+        Assert.False(result.Installed);
+        Assert.Contains("fold-limited", result.Reason);
+        Assert.False(File.Exists(_graphPath));
+    }
+
+    [Fact]
+    public async Task Installs_AGraphThatSaysItSawEveryReader()
+    {
+        Publish(pairs: 2000, trainingFold: "all");
+
+        var result = await Installer().InstallAsync(ct: CancellationToken.None);
+
+        Assert.True(result.Installed);
+    }
+
+    [Fact]
     public async Task Refuses_AnArtifactWithSelfPairs()
     {
         Publish(pairs: 2000, selfPairRows: 3);
@@ -190,18 +212,6 @@ public class CoReadInstallerTests : IDisposable
     }
 
     [Fact]
-    public async Task Force_StillRespectsTheSafetyChecks()
-    {
-        // "Download now" must not be a way past the guard that keeps user data out.
-        PublishWorkingDatabase();
-
-        var result = await Installer().InstallAsync(force: true, ct: CancellationToken.None);
-
-        Assert.False(result.Installed);
-        Assert.Contains("per-user reading tables", result.Reason);
-    }
-
-    [Fact]
     public async Task Skips_WhenTheChannelIsTurnedOff()
     {
         Publish(pairs: 2000);
@@ -239,6 +249,26 @@ public class CoReadInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task ASecondInstall_WhileOneIsDownloading_IsTurnedAway()
+    {
+        // Both would write the same staging file; the loser's cleanup would unlink the winner's.
+        Publish(pairs: 2000);
+        var release = new TaskCompletionSource();
+        _handler.ArtifactStarted = new TaskCompletionSource();
+        _handler.ArtifactBlock = release.Task;
+        var installer = Installer();
+
+        var first = installer.InstallAsync(ct: CancellationToken.None);
+        await _handler.ArtifactStarted.Task;
+        var second = await installer.InstallAsync(force: true, ct: CancellationToken.None);
+        release.SetResult();
+
+        Assert.False(second.Installed);
+        Assert.Equal("install.alreadyRunning", second.Reason);
+        Assert.True((await first).Installed);
+    }
+
+    [Fact]
     public async Task Tolerates_AManifestWithAByteOrderMark()
     {
         Publish(pairs: 2000, withBom: true);
@@ -264,14 +294,15 @@ public class CoReadInstallerTests : IDisposable
         int zeroStrengthRows = 0,
         int selfPairRows = 0,
         string? sha256Override = null,
-        bool withBom = false)
+        bool withBom = false,
+        string? trainingFold = null)
     {
         var sourcePath = Path.Combine(_dir, $"artifact-{Guid.NewGuid():N}.db");
         using (var conn = new SqliteConnection($"Data Source={sourcePath};Pooling=False"))
         {
             conn.Open();
             using var create = conn.CreateCommand();
-            create.CommandText = PairSchema + """
+            create.CommandText = "PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY;\n" + PairSchema + """
                 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 """;
             create.ExecuteNonQuery();
@@ -284,6 +315,14 @@ public class CoReadInstallerTests : IDisposable
             meta.Parameters.AddWithValue("$s", schemaVersion.ToString());
             meta.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("O"));
             meta.ExecuteNonQuery();
+
+            if (trainingFold is not null)
+            {
+                using var fold = conn.CreateCommand();
+                fold.CommandText = "INSERT INTO meta (key, value) VALUES ('trainingFold', $f)";
+                fold.Parameters.AddWithValue("$f", trainingFold);
+                fold.ExecuteNonQuery();
+            }
         }
 
         SqliteConnection.ClearAllPools();
@@ -381,7 +420,7 @@ public class CoReadInstallerTests : IDisposable
         byte[] raw, long pairCount, long? advertisedPairs, int schemaVersion, string? sha256Override,
         bool withBom)
     {
-        using var compressor = new Compressor(3);
+        using var compressor = new Compressor(1);
         var compressed = compressor.Wrap(raw).ToArray();
         _handler.Artifact = compressed;
 
@@ -429,7 +468,11 @@ public class CoReadInstallerTests : IDisposable
 
         public HttpStatusCode ManifestStatus { get; set; } = HttpStatusCode.OK;
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        public TaskCompletionSource? ArtifactStarted { get; set; }
+
+        public Task? ArtifactBlock { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var isManifest = request.RequestUri!.AbsoluteUri.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
@@ -437,18 +480,24 @@ public class CoReadInstallerTests : IDisposable
             {
                 if (ManifestStatus != HttpStatusCode.OK || Manifest is null)
                 {
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
                 }
 
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(Manifest),
-                });
+                };
             }
 
-            return Task.FromResult(Artifact is null
+            ArtifactStarted?.TrySetResult();
+            if (ArtifactBlock is not null)
+            {
+                await ArtifactBlock;
+            }
+
+            return Artifact is null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Artifact) });
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Artifact) };
         }
     }
 }

@@ -64,6 +64,10 @@ public class AppPaths
     /// it changes.
     /// </summary>
     public string TasteVectorsDbPath => Path.Combine(ConfigDir, "taste-vectors.db");
+    public string FeelVectorsDbPath => Path.Combine(ConfigDir, "feel-vectors.db");
+    public string EaseDbPath => Path.Combine(ConfigDir, "ease-table.db");
+    public string PageShareDbPath => Path.Combine(ConfigDir, "page-share.db");
+    public string PageShareFeelDbPath => Path.Combine(ConfigDir, "page-share-feel.db");
 
     /// <summary>
     /// The reader-cohort aggregates. Never <c>coread-graph.db</c>, which is the fetcher's working

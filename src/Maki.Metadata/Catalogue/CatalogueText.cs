@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Maki.Metadata.Catalogue;
 
@@ -17,7 +18,7 @@ namespace Maki.Metadata.Catalogue;
 /// FTS5 table.
 /// </para>
 /// </summary>
-public static class CatalogueText
+public static partial class CatalogueText
 {
     /// <summary>
     /// Longest token this will run edit distance over. Beyond it the DP is not worth the cycles and
@@ -35,6 +36,13 @@ public static class CatalogueText
         if (string.IsNullOrWhiteSpace(text))
         {
             return string.Empty;
+        }
+
+        // Pure ASCII needs no FormD decomposition and has no combining marks or surrogate pairs.
+        var span = text.AsSpan();
+        if (Ascii.IsValid(span))
+        {
+            return NormalizeAscii(span);
         }
 
         // Runes, not chars: a CJK extension ideograph is a surrogate pair, and testing the halves
@@ -67,6 +75,78 @@ public static class CatalogueText
         }
 
         return builder.ToString();
+    }
+
+    private static string NormalizeAscii(ReadOnlySpan<char> span)
+    {
+        char[]? rented = span.Length > 256 ? System.Buffers.ArrayPool<char>.Shared.Rent(span.Length) : null;
+        Span<char> buffer = rented ?? stackalloc char[256];
+        try
+        {
+            var len = 0;
+            var pendingSpace = false;
+            foreach (var c in span)
+            {
+                if ((uint)(c - 'a') <= ('z' - 'a') || (uint)(c - '0') <= ('9' - '0'))
+                {
+                    if (pendingSpace && len > 0)
+                    {
+                        buffer[len++] = ' ';
+                    }
+
+                    pendingSpace = false;
+                    buffer[len++] = c;
+                }
+                else if ((uint)(c - 'A') <= ('Z' - 'A'))
+                {
+                    if (pendingSpace && len > 0)
+                    {
+                        buffer[len++] = ' ';
+                    }
+
+                    pendingSpace = false;
+                    buffer[len++] = (char)(c + 32);
+                }
+                else
+                {
+                    pendingSpace = true;
+                }
+            }
+
+            return len == 0 ? string.Empty : new string(buffer[..len]);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                System.Buffers.ArrayPool<char>.Shared.Return(rented);
+            }
+        }
+    }
+
+    /// <summary>
+    /// How many letters and digits <see cref="Normalize"/> would keep, read off the raw text without
+    /// normalizing it, so a caller can reject a title by length before paying for the fold. Null
+    /// where the raw text cannot say: a Hangul syllable decomposes into several letters, and a
+    /// supplementary-plane character can fold to a different width.
+    /// </summary>
+    internal static int? NormalizedLetterCount(string text)
+    {
+        var count = 0;
+        foreach (var c in text)
+        {
+            if (char.IsSurrogate(c) || c is >= '\uAC00' and <= '\uD7A3')
+            {
+                return null;
+            }
+
+            if (char.IsLetterOrDigit(c))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>The normalized form split into tokens. Empty array for text that folds to nothing.</summary>
@@ -103,20 +183,24 @@ public static class CatalogueText
     /// The dump carries both "Junji Itou" (83 works) and "ITO Junji" (1), which are one person
     /// written in wapuro and macron-less Hepburn. Without this, searching either spelling finds a
     /// fraction of the work. <c>ou</c>, <c>oo</c> and <c>uu</c> all collapse, since those are the
-    /// three sequences that encode a long vowel; doubled consonants are deliberately left alone
-    /// because they are phonemic ("Ippo" is not "Ipo").
+    /// sequences that encode a long vowel, as does the traditional-Hepburn <c>oh</c> ("Satoh") when
+    /// no vowel follows it. A traditional-Hepburn <c>m</c> before <c>b</c>, <c>m</c> or <c>p</c>
+    /// ("Homma", "Namba") reads as <c>n</c>. Doubled consonants are deliberately left alone because
+    /// they are phonemic ("Ippo" is not "Ipo").
     /// </para>
     /// <para>
-    /// It is lossy on English words that happen to contain those pairs, so "Young" keys the same as
-    /// "Yong". That is why this only ever picks which spelling of a resolved name to prefer, and
-    /// never merges two names' works together: a wrong merge would be invisible, while a wrong
-    /// preference just shows the other spelling's page.
+    /// The collapse only applies to names that read as Hepburn or Kunrei romaji (see
+    /// <see cref="LooksJapaneseRomanized"/>). A name holding a token romaji cannot spell, such as
+    /// "Kim", "Lee", "Park", "Jung" or "Young", keeps its vowel pairs, so "Kim Young" and "Kim Yong"
+    /// stay apart. Korean tokens that happen to parse as romaji ("Choi", "Yoon", "Moon") still
+    /// merge with their short spellings, and so does a lone token like "Yuuki" against "Yuki";
+    /// <see cref="CreditIndex"/> accepts that cost.
     /// </para>
     /// </summary>
     public static string RomanizationKey(string? text)
     {
         var key = TokenSortKey(text);
-        if (key.Length == 0)
+        if (key.Length == 0 || !(HasMacron(text) || LooksJapaneseRomanized(key)))
         {
             return key;
         }
@@ -125,16 +209,72 @@ public static class CatalogueText
         for (var i = 0; i < key.Length; i++)
         {
             var c = key[i];
+            var next = i + 1 < key.Length ? key[i + 1] : ' ';
+            if (c == 'm' && next is 'b' or 'm' or 'p')
+            {
+                c = 'n';
+            }
+
             builder.Append(c);
-            if (i + 1 < key.Length &&
-                ((c == 'o' && (key[i + 1] == 'u' || key[i + 1] == 'o')) ||
-                 (c == 'u' && key[i + 1] == 'u')))
+            if ((c == 'o' && next is 'u' or 'o') || (c == 'u' && next == 'u'))
+            {
+                i++;
+            }
+            else if (c == 'o' && next == 'h' && (i + 2 >= key.Length || !"aiueo".Contains(key[i + 2])))
             {
                 i++;
             }
         }
 
         return builder.ToString();
+    }
+
+    private static bool HasMacron(string? text) =>
+        text is not null && text.AsSpan().IndexOfAny("āīūēōĀĪŪĒŌ") >= 0;
+
+    // Moras of Hepburn and Kunrei romaji: an optional doubled or digraph consonant plus a vowel (or
+    // the traditional "oh"), a bare "n" that does not start a following mora, or the traditional
+    // "m" written before b, m or p.
+    [GeneratedRegex("^(?:(?:(?:kk|ss|tt|pp|tch|ssh|cch)|(?:ky|gy|ny|hy|by|py|my|ry|sy|zy|ty|dy|jy|sh|ch|ts|[kgsztdnhbpmyrwfj]))?(?:oh|[aiueo])|n(?![aiueoy])|m(?=[bmp]))+$")]
+    private static partial Regex RomajiToken();
+
+    /// <summary>
+    /// Whether every token of a <see cref="TokenSortKey"/> parses as Hepburn or Kunrei romaji. A
+    /// token such as "Park", "Kim" or "Young" fails on a final consonant, and "Lee" or "Jung" on a
+    /// letter or cluster romaji does not use, which is what keeps the long-vowel collapse off names
+    /// holding one. It is a syllable test, not a language test: other tokens that parse as romaji
+    /// pass.
+    /// </summary>
+    internal static bool LooksJapaneseRomanized(string key)
+    {
+        var span = key.AsSpan();
+        var regex = RomajiToken();
+        var i = 0;
+        while (i < span.Length)
+        {
+            while (i < span.Length && span[i] == ' ')
+            {
+                i++;
+            }
+
+            if (i >= span.Length)
+            {
+                break;
+            }
+
+            var start = i;
+            while (i < span.Length && span[i] != ' ')
+            {
+                i++;
+            }
+
+            if (!regex.IsMatch(span.Slice(start, i - start)))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -165,6 +305,24 @@ public static class CatalogueText
         foreach (var c in token)
         {
             if (c is not ((>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9')))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    internal static bool IsExpandable(ReadOnlySpan<byte> utf8)
+    {
+        if (utf8.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var b in utf8)
+        {
+            if (b is not ((>= (byte)'a' and <= (byte)'z') or (>= (byte)'A' and <= (byte)'Z') or (>= (byte)'0' and <= (byte)'9')))
             {
                 return false;
             }

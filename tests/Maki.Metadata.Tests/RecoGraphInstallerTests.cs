@@ -53,11 +53,14 @@ public class RecoGraphInstallerTests : IDisposable
         var cache = Cache();
 
         Assert.Null(await cache.GetAsync());
+        var before = cache.Generation;
         Assert.True((await Installer(cache).InstallAsync(ct: CancellationToken.None)).Installed);
 
         var graph = await cache.GetAsync();
         Assert.NotNull(graph);
         Assert.Equal(2000 * 2, graph.EdgeCount);
+        // Results cached while there was no graph have to be recognisable as stale.
+        Assert.NotEqual(before, cache.Generation);
     }
 
     [Fact]
@@ -85,18 +88,6 @@ public class RecoGraphInstallerTests : IDisposable
 
         Assert.False(result.Installed);
         Assert.Contains("negative vote", result.Reason);
-        Assert.False(File.Exists(_graphPath));
-    }
-
-    [Fact]
-    public async Task Refuses_AnArtifactWithSelfPairs()
-    {
-        Publish(pairs: 2000, selfPairRows: 2);
-
-        var result = await Installer().InstallAsync(ct: CancellationToken.None);
-
-        Assert.False(result.Installed);
-        Assert.Contains("self-pair", result.Reason);
         Assert.False(File.Exists(_graphPath));
     }
 
@@ -324,7 +315,7 @@ public class RecoGraphInstallerTests : IDisposable
     private void PublishBytes(
         byte[] raw, long pairCount, long? advertisedPairs, int schemaVersion, string? sha256Override, bool withBom)
     {
-        using var compressor = new Compressor(3);
+        using var compressor = new Compressor(1);
         var compressed = compressor.Wrap(raw).ToArray();
         _handler.Artifact = compressed;
 

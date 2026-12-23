@@ -6,7 +6,7 @@ namespace Maki.Metadata.Embedding;
 /// <summary>
 /// Outcome of asking to switch models: whether a switch actually started, and why not.
 /// <see cref="Reason"/> is a server message catalogue key, not display text; this project has no
-/// <c>ILocalizer</c> (see <c>CLAUDE.md</c>'s directory ownership), so the caller in <c>Maki.Api</c>
+/// <c>ILocalizer</c> (see <c>AGENTS.md</c>'s directory ownership), so the caller in <c>Maki.Api</c>
 /// renders it.
 /// </summary>
 public record ModelSwitchStart(bool Started, string Model, string Reason);
@@ -42,6 +42,9 @@ public class EmbeddingModelSwitcher(
 
     /// <summary>True while a switch is downloading in the background.</summary>
     public bool Switching => _switching;
+
+    /// <summary>The most recent background switch, for tests to await instead of polling <see cref="Switching"/>.</summary>
+    internal Task Running { get; private set; } = Task.CompletedTask;
 
     /// <summary>
     /// Why the last switch didn't fully complete (e.g. no prebuilt index for that model), or null. A
@@ -86,8 +89,31 @@ public class EmbeddingModelSwitcher(
         _switching = true;
         _lastError = null;
         _lastErrorArgs = null;
-        _ = Task.Run(() => RunAsync(targetKind, target));
+        Running = Task.Run(() => RunAsync(targetKind, target));
         return new ModelSwitchStart(true, targetKind, "install.embeddingModel.switching");
+    }
+
+    /// <summary>
+    /// What the settings page should say about a finished switch. The installer's reason is a
+    /// catalogue key except for "Install failed: {exception}", which must not reach the page as text.
+    /// Another install already running is not a failure: it is fetching the same index, and the
+    /// switch picks it up when that finishes.
+    /// </summary>
+    internal static (string? Error, object? Args) Outcome(bool modelReady, PrebuiltIndexResult install)
+    {
+        if (!modelReady)
+        {
+            return ("install.embeddingModel.downloadFailed", null);
+        }
+
+        if (install.Installed || install.Reason == PrebuiltIndexInstaller.CurrentReason)
+        {
+            return (null, null);
+        }
+
+        return install.Reason.StartsWith("install.", StringComparison.Ordinal)
+            ? (install.Reason, install.ReasonArgs)
+            : ("install.embeddingModel.switchFailed", null);
     }
 
     private async Task RunAsync(string targetKind, EmbeddingModelProfile? target)
@@ -119,21 +145,21 @@ public class EmbeddingModelSwitcher(
             await modelStore.EnsureAsync();            // downloads the target ONNX + vocab if missing
             var modelReady = await embedder.EnsureReadyAsync();
 
-            // force: fetch the target model's index regardless of the freshness check — this is a
-            // deliberate switch, not the nightly poll.
-            var install = await prebuilt.InstallAsync(force: true);
-
-            _lastError = !modelReady
-                ? "install.embeddingModel.downloadFailed"
-                : install.Installed
-                    ? null
-                    : install.Reason;
-            _lastErrorArgs = !modelReady || install.Installed ? null : install.ReasonArgs;
+            // Not forced: the installer already treats vectors stamped with another model as worth
+            // replacing, so a switch fetches the target's index when the file holds anything else and
+            // leaves it alone when turning embeddings back on finds the right vectors still on disk.
+            var install = await prebuilt.InstallAsync();
+            (_lastError, _lastErrorArgs) = Outcome(modelReady, install);
 
             if (_lastError is null)
             {
                 logger.LogInformation("Model switch to {Model} complete, prebuilt index installed ({Rows} rows)",
                     targetKind, install.RowCount);
+            }
+            else if (_lastError == PrebuiltIndexInstaller.AlreadyRunningReason)
+            {
+                logger.LogInformation(
+                    "Model switch to {Model} complete; the index download is already running elsewhere", targetKind);
             }
             else
             {
@@ -143,7 +169,8 @@ public class EmbeddingModelSwitcher(
         }
         catch (Exception ex)
         {
-            _lastError = ex.Message;
+            _lastError = "install.embeddingModel.switchFailed";
+            _lastErrorArgs = null;
             logger.LogError(ex, "Model switch to {Model} failed", targetKind);
         }
         finally

@@ -5221,3 +5221,169 @@ msgstr ""
 #. English: {count, plural, one {# new series} other {# new series}} picked for this week.
 msgid "inbox.discoverWeekly.body"
 msgstr ""
+
+#. Shared by the five artifact installers when a second install starts while one is running.
+#: src/Maki.Metadata/Embedding/PrebuiltIndexInstaller.cs
+#. English: An install of this download is already running.
+#, fuzzy
+msgid "install.alreadyRunning"
+msgstr "Установка этой загрузки уже выполняется."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The local also-finished table is already current.
+#, fuzzy
+msgid "install.ease.current"
+msgstr "Локальная таблица «также дочитали» уже актуальна."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The also-finished channel is turned off.
+#, fuzzy
+msgid "install.ease.disabled"
+msgstr "Канал «также дочитали» выключен."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The published also-finished table is an evaluation build.
+#, fuzzy
+msgid "install.ease.evaluationBuild"
+msgstr "Опубликованная таблица «также дочитали» является тестовой сборкой."
+
+#. {weights} is the raw install count.
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: Installed {weights, plural, one {# also-finished weight} other {# also-finished weights}}
+#, fuzzy
+msgid "install.ease.installed"
+msgstr "{weights, plural, one {Установлен # вес «также дочитали»} few {Установлено # веса «также дочитали»} many {Установлено # весов «также дочитали»} other {Установлено # веса «также дочитали»}}"
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The also-finished table manifest is malformed.
+#, fuzzy
+msgid "install.ease.manifestMalformed"
+msgstr "Манифест таблицы «также дочитали» повреждён."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: Could not read the also-finished table manifest.
+#, fuzzy
+msgid "install.ease.manifestUnavailable"
+msgstr "Не удалось прочитать манифест таблицы «также дочитали»."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The published also-finished table uses a newer schema than this build reads.
+#, fuzzy
+msgid "install.ease.schemaNewer"
+msgstr "Опубликованная таблица «также дочитали» использует более новую схему, чем эта сборка умеет читать."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The published also-finished table looks truncated; ignoring it.
+#, fuzzy
+msgid "install.ease.truncated"
+msgstr "Опубликованная таблица «также дочитали» выглядит обрезанной, поэтому она пропущена."
+
+#: src/Maki.Metadata/Embedding/EmbeddingModelSwitcher.cs
+#. English: The model switch failed. Check the server log for details.
+#, fuzzy
+msgid "install.embeddingModel.switchFailed"
+msgstr "Не удалось переключить модель. Подробности в журнале сервера."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The local feel vectors are already current.
+#, fuzzy
+msgid "install.feelVectors.current"
+msgstr "Локальные векторы ощущений уже актуальны."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: Feel vectors are turned off.
+#, fuzzy
+msgid "install.feelVectors.disabled"
+msgstr "Векторы ощущений выключены."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The published feel vectors are an evaluation build.
+#, fuzzy
+msgid "install.feelVectors.evaluationBuild"
+msgstr "Опубликованные векторы ощущений относятся к оценочной сборке."
+
+#. {items} is the raw install count.
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: Installed {items, plural, one {# feel vector} other {# feel vectors}}
+#, fuzzy
+msgid "install.feelVectors.installed"
+msgstr "{items, plural, one {Установлен # вектор ощущений} few {Установлено # вектора ощущений} many {Установлено # векторов ощущений} other {Установлено # вектора ощущений}}"
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The feel vector manifest is malformed.
+#, fuzzy
+msgid "install.feelVectors.manifestMalformed"
+msgstr "Манифест векторов ощущений повреждён."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: Could not read the feel vector manifest.
+#, fuzzy
+msgid "install.feelVectors.manifestUnavailable"
+msgstr "Не удалось прочитать манифест векторов ощущений."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The published feel vectors use a newer schema than this build reads.
+#, fuzzy
+msgid "install.feelVectors.schemaNewer"
+msgstr "Опубликованные векторы ощущений используют схему новее той, что умеет читать эта сборка."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The published feel vectors look truncated; ignoring them.
+#, fuzzy
+msgid "install.feelVectors.truncated"
+msgstr "Опубликованные векторы ощущений выглядят обрезанными, поэтому они будут проигнорированы."
+
+#. Identical wording in CoReadInstaller and RecoGraphInstaller, so one key covers both.
+#: src/Maki.Metadata/CoRead/CoReadInstaller.cs
+#. English: The published graph is an evaluation build; ignoring it.
+msgid "install.graph.evaluationBuild"
+msgstr ""
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The local page-share table is already current.
+#, fuzzy
+msgid "install.pageShare.current"
+msgstr "Локальная таблица доли страниц уже актуальна."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The page-share penalty is turned off.
+#, fuzzy
+msgid "install.pageShare.disabled"
+msgstr "Штраф за долю страниц выключен."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The published page-share table is an evaluation build.
+#, fuzzy
+msgid "install.pageShare.evaluationBuild"
+msgstr "Опубликованная таблица доли страниц является тестовой сборкой."
+
+#. {rows} is the raw install count.
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: Installed {rows, plural, one {# page-share row} other {# page-share rows}}
+#, fuzzy
+msgid "install.pageShare.installed"
+msgstr "{rows, plural, one {Установлена # строка доли страниц} few {Установлено # строки доли страниц} many {Установлено # строк доли страниц} other {Установлено # строки доли страниц}}"
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The page-share table manifest is malformed.
+#, fuzzy
+msgid "install.pageShare.manifestMalformed"
+msgstr "Манифест таблицы доли страниц повреждён."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: Could not read the page-share table manifest.
+#, fuzzy
+msgid "install.pageShare.manifestUnavailable"
+msgstr "Не удалось прочитать манифест таблицы доли страниц."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The published page-share table uses a newer schema than this build reads.
+#, fuzzy
+msgid "install.pageShare.schemaNewer"
+msgstr "Опубликованная таблица доли страниц использует более новую схему, чем эта сборка умеет читать."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The published page-share table looks truncated; ignoring it.
+#, fuzzy
+msgid "install.pageShare.truncated"
+msgstr "Опубликованная таблица доли страниц выглядит обрезанной, поэтому она пропущена."

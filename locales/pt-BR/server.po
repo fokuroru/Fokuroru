@@ -5221,3 +5221,169 @@ msgstr ""
 #. English: {count, plural, one {# new series} other {# new series}} picked for this week.
 msgid "inbox.discoverWeekly.body"
 msgstr ""
+
+#. Shared by the five artifact installers when a second install starts while one is running.
+#: src/Maki.Metadata/Embedding/PrebuiltIndexInstaller.cs
+#. English: An install of this download is already running.
+#, fuzzy
+msgid "install.alreadyRunning"
+msgstr "Uma instalação deste download já está em andamento."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The local also-finished table is already current.
+#, fuzzy
+msgid "install.ease.current"
+msgstr "A tabela local de também concluídos já está atualizada."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The also-finished channel is turned off.
+#, fuzzy
+msgid "install.ease.disabled"
+msgstr "O canal de também concluídos está desativado."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The published also-finished table is an evaluation build.
+#, fuzzy
+msgid "install.ease.evaluationBuild"
+msgstr "A tabela publicada de também concluídos é uma build de avaliação."
+
+#. {weights} is the raw install count.
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: Installed {weights, plural, one {# also-finished weight} other {# also-finished weights}}
+#, fuzzy
+msgid "install.ease.installed"
+msgstr "{weights, plural, one {Instalado # peso de também concluídos} many {Instalados # pesos de também concluídos} other {Instalados # pesos de também concluídos}}"
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The also-finished table manifest is malformed.
+#, fuzzy
+msgid "install.ease.manifestMalformed"
+msgstr "O manifesto da tabela de também concluídos está malformado."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: Could not read the also-finished table manifest.
+#, fuzzy
+msgid "install.ease.manifestUnavailable"
+msgstr "Não foi possível ler o manifesto da tabela de também concluídos."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The published also-finished table uses a newer schema than this build reads.
+#, fuzzy
+msgid "install.ease.schemaNewer"
+msgstr "A tabela publicada de também concluídos usa um esquema mais novo do que esta versão lê."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+#. English: The published also-finished table looks truncated; ignoring it.
+#, fuzzy
+msgid "install.ease.truncated"
+msgstr "A tabela publicada de também concluídos parece truncada; ela será ignorada."
+
+#: src/Maki.Metadata/Embedding/EmbeddingModelSwitcher.cs
+#. English: The model switch failed. Check the server log for details.
+#, fuzzy
+msgid "install.embeddingModel.switchFailed"
+msgstr "A troca do modelo falhou. Verifique o log do servidor para detalhes."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The local feel vectors are already current.
+#, fuzzy
+msgid "install.feelVectors.current"
+msgstr "Os vetores de sensação locais já estão atualizados."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: Feel vectors are turned off.
+#, fuzzy
+msgid "install.feelVectors.disabled"
+msgstr "Os vetores de sensação estão desligados."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The published feel vectors are an evaluation build.
+#, fuzzy
+msgid "install.feelVectors.evaluationBuild"
+msgstr "Os vetores de sensação publicados são uma versão de avaliação."
+
+#. {items} is the raw install count.
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: Installed {items, plural, one {# feel vector} other {# feel vectors}}
+#, fuzzy
+msgid "install.feelVectors.installed"
+msgstr "Instalados {items, plural, one {# vetor de sensação} many {# vetores de sensação} other {# vetores de sensação}}"
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The feel vector manifest is malformed.
+#, fuzzy
+msgid "install.feelVectors.manifestMalformed"
+msgstr "O manifesto dos vetores de sensação está malformado."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: Could not read the feel vector manifest.
+#, fuzzy
+msgid "install.feelVectors.manifestUnavailable"
+msgstr "Não foi possível ler o manifesto dos vetores de sensação."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The published feel vectors use a newer schema than this build reads.
+#, fuzzy
+msgid "install.feelVectors.schemaNewer"
+msgstr "Os vetores de sensação publicados usam um esquema mais novo do que esta versão lê."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+#. English: The published feel vectors look truncated; ignoring them.
+#, fuzzy
+msgid "install.feelVectors.truncated"
+msgstr "Os vetores de sensação publicados parecem truncados; eles foram ignorados."
+
+#. Identical wording in CoReadInstaller and RecoGraphInstaller, so one key covers both.
+#: src/Maki.Metadata/CoRead/CoReadInstaller.cs
+#. English: The published graph is an evaluation build; ignoring it.
+msgid "install.graph.evaluationBuild"
+msgstr ""
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The local page-share table is already current.
+#, fuzzy
+msgid "install.pageShare.current"
+msgstr "A tabela local de participação de páginas já está atualizada."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The page-share penalty is turned off.
+#, fuzzy
+msgid "install.pageShare.disabled"
+msgstr "A penalidade de participação de páginas está desativada."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The published page-share table is an evaluation build.
+#, fuzzy
+msgid "install.pageShare.evaluationBuild"
+msgstr "A tabela publicada de participação de páginas é uma build de avaliação."
+
+#. {rows} is the raw install count.
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: Installed {rows, plural, one {# page-share row} other {# page-share rows}}
+#, fuzzy
+msgid "install.pageShare.installed"
+msgstr "{rows, plural, one {Instalada # linha de participação de páginas} many {Instaladas # linhas de participação de páginas} other {Instaladas # linhas de participação de páginas}}"
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The page-share table manifest is malformed.
+#, fuzzy
+msgid "install.pageShare.manifestMalformed"
+msgstr "O manifesto da tabela de participação de páginas está malformado."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: Could not read the page-share table manifest.
+#, fuzzy
+msgid "install.pageShare.manifestUnavailable"
+msgstr "Não foi possível ler o manifesto da tabela de participação de páginas."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The published page-share table uses a newer schema than this build reads.
+#, fuzzy
+msgid "install.pageShare.schemaNewer"
+msgstr "A tabela publicada de participação de páginas usa um esquema mais novo do que esta versão lê."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+#. English: The published page-share table looks truncated; ignoring it.
+#, fuzzy
+msgid "install.pageShare.truncated"
+msgstr "A tabela publicada de participação de páginas parece truncada; ela será ignorada."

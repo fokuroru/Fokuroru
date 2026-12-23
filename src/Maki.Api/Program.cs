@@ -14,6 +14,7 @@ using Maki.Core.Notifications;
 using Maki.Core.Recommendations;
 using Maki.Core.Sources;
 using Maki.Data;
+using Maki.Metadata.Ease;
 using Maki.Metadata.Catalogue;
 using Maki.Metadata.Embedding;
 using Maki.Metadata.MangaBaka;
@@ -329,6 +330,50 @@ try
     builder.Services.AddSingleton<EmbeddingStore>();
     builder.Services.AddSingleton<EmbeddingIndexStatus>();
     builder.Services.AddSingleton<SeriesEmbeddingIndexer>();
+    builder.Services.AddSingleton(new Maki.Metadata.Feel.FeelVectorOptions(paths.FeelVectorsDbPath, paths.CacheDir));
+    builder.Services.AddHttpClient(Maki.Metadata.Feel.FeelVectorInstaller.HttpClientName, client =>
+    {
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Maki/1.0 (+https://github.com/OrbitMPGH/Maki)");
+        client.Timeout = TimeSpan.FromMinutes(30);
+    });
+    builder.Services.AddSingleton<Maki.Metadata.Feel.FeelVectorInstaller>();
+
+    // EASE weight table. Personal recommendations only; SemanticRecommender takes the cache and the
+    // tuning as optional constructor arguments, and SimilarSeriesService passes `ease: false`.
+    builder.Services.AddSingleton(new EaseOptions(paths.EaseDbPath, paths.CacheDir));
+    builder.Services.AddSingleton<EaseCache>();
+    builder.Services.AddSingleton(EaseTuning.Default);
+    builder.Services.AddHttpClient(EaseInstaller.HttpClientName, client =>
+    {
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Maki/1.0 (+https://github.com/OrbitMPGH/Maki)");
+        client.Timeout = TimeSpan.FromMinutes(30);
+    });
+    builder.Services.AddSingleton<EaseInstaller>();
+
+    // Page-share table, for the penalty on titles every reader's page gets. Personal recommendations
+    // only; RecommendationService passes `common` from recommendations.pageshare.
+    builder.Services.AddSingleton(new Maki.Metadata.PageShare.PageShareOptions(paths.PageShareDbPath, paths.CacheDir));
+    builder.Services.AddSingleton<Maki.Metadata.PageShare.PageShareCache>();
+    builder.Services.AddHttpClient(Maki.Metadata.PageShare.PageShareInstaller.HttpClientName, client =>
+    {
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Maki/1.0 (+https://github.com/OrbitMPGH/Maki)");
+        client.Timeout = TimeSpan.FromMinutes(5);
+    });
+    builder.Services.AddSingleton<Maki.Metadata.PageShare.PageShareInstaller>();
+    // The feel engine's table, on its own tag so installs that predate feel vectors never take it.
+    builder.Services.AddSingleton(sp =>
+    {
+        var feelOptions = new Maki.Metadata.PageShare.PageShareOptions(paths.PageShareFeelDbPath, paths.CacheDir, Feel: true);
+        var feelCache = new Maki.Metadata.PageShare.PageShareCache(
+            feelOptions, sp.GetRequiredService<ILogger<Maki.Metadata.PageShare.PageShareCache>>());
+        return new Maki.Metadata.PageShare.FeelPageShare(
+            feelCache,
+            new Maki.Metadata.PageShare.PageShareInstaller(
+                sp.GetRequiredService<IHttpClientFactory>(), feelOptions, feelCache,
+                sp.GetRequiredService<IAppSettings>(),
+                sp.GetRequiredService<ILogger<Maki.Metadata.PageShare.PageShareInstaller>>()));
+    });
+
     builder.Services.AddSingleton<SemanticRecommender>();
 
     // Natural-language Discover search reads the same vectors, but per keystroke rather than per
@@ -1339,6 +1384,35 @@ try
             .WithIdentity("taste-vectors-trigger")
             .StartAt(DateTimeOffset.UtcNow.AddMinutes(6))
             .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever()));
+
+        // Recommendation-only feel vectors, right behind the taste vectors since both invalidate
+        // VectorIndexCache on install and share ArtifactBuildGate.
+        q.AddJob<Maki.Api.Jobs.FeelVectorJob>(j => j
+            .WithIdentity(Maki.Api.Jobs.FeelVectorJob.Key));
+        q.AddTrigger(t => t
+            .ForJob(Maki.Api.Jobs.FeelVectorJob.Key)
+            .WithIdentity("feel-vectors-trigger")
+            .StartAt(DateTimeOffset.UtcNow.AddMinutes(6.5))
+            .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever().WithMisfireHandlingInstructionFireNow()));
+
+        // EASE table, a swapped file like co-read. After the taste vectors, so the index rebuild
+        // that install triggers is not competing with a download on a fresh install.
+        q.AddJob<Maki.Api.Jobs.EaseJob>(j => j
+            .WithIdentity(Maki.Api.Jobs.EaseJob.Key));
+        q.AddTrigger(t => t
+            .ForJob(Maki.Api.Jobs.EaseJob.Key)
+            .WithIdentity("ease-table-trigger")
+            .StartAt(DateTimeOffset.UtcNow.AddMinutes(7))
+            .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever().WithMisfireHandlingInstructionFireNow()));
+
+        // Page-share table, a small swapped file like the EASE table and right behind it.
+        q.AddJob<Maki.Api.Jobs.PageShareJob>(j => j
+            .WithIdentity(Maki.Api.Jobs.PageShareJob.Key));
+        q.AddTrigger(t => t
+            .ForJob(Maki.Api.Jobs.PageShareJob.Key)
+            .WithIdentity("page-share-trigger")
+            .StartAt(DateTimeOffset.UtcNow.AddMinutes(7.5))
+            .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever().WithMisfireHandlingInstructionFireNow()));
 
         // Reader cohorts, behind everything else. Unlike the behavioural vectors this one swaps a
         // file in rather than invalidating the index, so it is last for bandwidth rather than for

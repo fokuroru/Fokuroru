@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using Maki.Core.Io;
 using Microsoft.Extensions.Logging;
@@ -35,6 +36,15 @@ public sealed class TextEmbedder(
 
     private const string HiddenStateOutput = "last_hidden_state";
 
+    private static readonly string[] PooledOutputNames = [PooledOutput];
+    private static readonly string[] HiddenStateOutputNames = [HiddenStateOutput];
+    private static readonly string[] TwoInputNames = ["input_ids", "attention_mask"];
+    private static readonly string[] ThreeInputNames = ["input_ids", "attention_mask", TokenTypeIdsInput];
+    private static readonly RunOptions DefaultRunOptions = new();
+
+    /// <summary>Upper bound for ArrayPool&lt;long&gt; rentals so batch tensors never pin LOH arrays in the shared pool.</summary>
+    private const int MaxPooledLongs = 8192; // 64 KB < 85 KB LOH threshold
+
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
     /// <summary>
@@ -45,9 +55,10 @@ public sealed class TextEmbedder(
     private readonly ReaderWriterLockSlim _sessionLock = new();
 
     private long _lastUsedTicks = DateTime.UtcNow.Ticks;
-    private InferenceSession? _session;
+    private volatile InferenceSession? _session;
     private Tokenizer? _tokenizer;
     private bool _usesTokenTypeIds;
+    private string[] _allOutputNames = [];
 
     public int Dimensions => options.Dimensions;
     public bool IsReady => _session is not null;
@@ -86,6 +97,7 @@ public sealed class TextEmbedder(
         }
 
         await _initLock.WaitAsync(ct);
+        InferenceSession? loading = null;
         try
         {
             if (_session is not null)
@@ -101,11 +113,16 @@ public sealed class TextEmbedder(
             }
 
             await modelStore.EnsureAsync(ct);
-            _tokenizer = await CreateTokenizerAsync();
+            _tokenizer ??= await CreateTokenizerAsync();
             using var sessionOptions = CreateSessionOptions(out var provider);
+            var mapped = provider == EmbeddingProvider.Cpu && options.MapWeights && options.Model.ModelDataUrl is null
+                ? new MappedEmbeddingModel(options.ModelPath)
+                : null;
+            var session = loading = mapped is null ? null : TryLoadMapped(mapped);
             try
             {
-                _session = new InferenceSession(options.ModelPath, sessionOptions);
+                session ??= new InferenceSession(options.ModelPath, sessionOptions);
+                loading = session;
             }
             catch (OnnxRuntimeException ex) when (IsCorruptModel(ex) &&
                                                   !DeletedCorruptModels.ContainsKey(options.ModelPath))
@@ -122,24 +139,44 @@ public sealed class TextEmbedder(
                 throw;
             }
 
-            // The session holds its own copy of the weights, so the file's pages would only sit in
-            // the container's page cache (about 110 MB) until the next load.
-            PageCache.DropAfterScan(options.ModelPath);
-            PageCache.DropAfterScan(options.ModelDataPath);
+            if (_mappedDataPath is null)
+            {
+                // The session holds its own copy of the weights, so the file's pages would only sit
+                // in the container's page cache (about 110 MB) until the next load. A mapped
+                // session's pages ARE its weights, and go when it unloads (DropMappedPages).
+                PageCache.DropAfterScan(options.ModelPath);
+                PageCache.DropAfterScan(options.ModelDataPath);
+                if (mapped is not null)
+                {
+                    ScheduleMappedBuild(mapped);
+                }
+            }
 
             // Read the graph rather than assume it. token_type_ids is a BERT-family input that the
             // Gemma export simply does not declare, and ONNX Runtime rejects a run that feeds an
             // input the graph never asked for just as hard as one that omits a required input.
-            _usesTokenTypeIds = _session.InputMetadata.ContainsKey(TokenTypeIdsInput);
+            // Published last: EmbedBatch and EnsureReadyAsync treat a non-null session as ready
+            // without taking the init lock, so everything they depend on has to be set by then.
+            _usesTokenTypeIds = session.InputMetadata.ContainsKey(TokenTypeIdsInput);
+            _allOutputNames = [.. session.OutputMetadata.Keys];
             ActiveProvider = provider;
+            _session = session;
             Interlocked.Exchange(ref _lastUsedTicks, DateTime.UtcNow.Ticks);
             logger.LogInformation(
-                "Text embedder ready ({Dim}-dim, model {Version}, {Precision} on {Provider})",
-                Dimensions, options.ModelVersion, options.Precision, provider);
+                "Text embedder ready ({Dim}-dim, model {Version}, {Precision} on {Provider}, weights {Weights})",
+                Dimensions, options.ModelVersion, options.Precision, provider,
+                _mappedDataPath is null ? "loaded" : "mapped");
             return true;
         }
         catch (Exception ex)
         {
+            // Nothing was published, so a later plain load must not read as mapped.
+            if (loading is not null && !ReferenceEquals(_session, loading))
+            {
+                loading.Dispose();
+                _mappedDataPath = null;
+            }
+
             if (ct.IsCancellationRequested)
             {
                 logger.LogDebug(ex, "Text embedder initialization cancelled");
@@ -177,6 +214,112 @@ public sealed class TextEmbedder(
 
     private bool InFailureBackoff() => DateTime.UtcNow.Ticks < Interlocked.Read(ref _failedUntilTicks);
 
+    /// <summary>The weights file the loaded session maps, or null for a session holding its own copy.</summary>
+    private string? _mappedDataPath;
+
+    private Task? _mappedBuild;
+
+    /// <summary>The background conversion started by the last load, for tests to await.</summary>
+    internal Task MappedBuildForTest => _mappedBuild ?? Task.CompletedTask;
+
+    internal bool WeightsMapped => _mappedDataPath is not null;
+
+    /// <summary>
+    /// Pairs that failed to convert or to load in this process, keyed by path and source identity so
+    /// a re-downloaded model gets a fresh attempt. Each failure is logged once and then skipped.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, byte> MappedFailures = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string FailureKey(MappedEmbeddingModel mapped)
+    {
+        try
+        {
+            var source = new FileInfo(mapped.SourcePath);
+            return $"{mapped.SourcePath}|{source.Length}|{source.LastWriteTimeUtc.Ticks}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return mapped.SourcePath;
+        }
+    }
+
+    /// <summary>
+    /// Loads the mapped pair when a current one is on disk. Prepacking is off for this session only:
+    /// a prepacked kernel copies the weights it reads into its own buffers, which is the copy mapping
+    /// exists to avoid. The upscaler keeps it, where it was measured to matter.
+    /// Any failure falls back to the plain model; search must never depend on the pair.
+    /// </summary>
+    private InferenceSession? TryLoadMapped(MappedEmbeddingModel mapped)
+    {
+        if (!mapped.IsCurrent() || MappedFailures.ContainsKey(FailureKey(mapped)))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var sessionOptions = CpuSessionOptions();
+            sessionOptions.AddSessionConfigEntry("session.disable_prepacking", "1");
+            var session = new InferenceSession(mapped.GraphPath, sessionOptions);
+            _mappedDataPath = mapped.DataPath;
+            PageCache.DropAfterScan(mapped.GraphPath);
+            return session;
+        }
+        catch (Exception ex) when (ex is OnnxRuntimeException or IOException or UnauthorizedAccessException)
+        {
+            MappedFailures.TryAdd(FailureKey(mapped), 0);
+            mapped.Delete();
+            logger.LogWarning(ex, "Could not load the memory-mapped embedding model; using {Path}", mapped.SourcePath);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Converts the plain model in the background after it loaded, so the first search after an
+    /// upgrade waits for nothing new and the next load maps the weights.
+    /// </summary>
+    private void ScheduleMappedBuild(MappedEmbeddingModel mapped)
+    {
+        if (_mappedBuild is { IsCompleted: false } || mapped.IsCurrent() || MappedFailures.ContainsKey(FailureKey(mapped)))
+        {
+            return;
+        }
+
+        _mappedBuild = Task.Run(() =>
+        {
+            var key = FailureKey(mapped);
+            try
+            {
+                var started = System.Diagnostics.Stopwatch.StartNew();
+                mapped.Build();
+                logger.LogInformation(
+                    "Prepared the memory-mapped copy of the embedding model in {Ms} ms ({Bytes} bytes); it is used from the next load",
+                    started.ElapsedMilliseconds, new FileInfo(mapped.DataPath).Length);
+            }
+            catch (Exception ex)
+            {
+                MappedFailures.TryAdd(key, 0);
+                logger.LogInformation(
+                    "Could not prepare the memory-mapped copy of the embedding model; the plain model stays in use: {Reason}",
+                    ex.Message);
+            }
+        });
+    }
+
+    /// <summary>
+    /// After a mapped session is disposed its weights are clean page cache nothing maps any more,
+    /// so they go like any other scanned file's. Must never run while the session is alive: the
+    /// kernel skips mapped pages anyway, but the next pass would fault them straight back in.
+    /// </summary>
+    private void DropMappedPages()
+    {
+        if (_mappedDataPath is { } path)
+        {
+            _mappedDataPath = null;
+            PageCache.DropAfterScan(path);
+        }
+    }
+
     /// <summary>
     /// Drops the loaded session and tokenizer so the next <see cref="EnsureReadyAsync"/> reloads
     /// from the currently-configured model. Called after a live model switch, where
@@ -196,6 +339,8 @@ public sealed class TextEmbedder(
                 _session?.Dispose();
                 _session = null;
                 _tokenizer = null;
+                ActiveProvider = null;
+                DropMappedPages();
                 Interlocked.Exchange(ref _failedUntilTicks, 0);
                 logger.LogInformation("Text embedder reset; will reload on next use");
             }
@@ -215,7 +360,7 @@ public sealed class TextEmbedder(
     /// reports whether it did.
     ///
     /// <para>
-    /// The default model is ~240 MB resident and was held for the life of the process once anything
+    /// The default model is ~140 MB resident and was held for the life of the process once anything
     /// touched it — a single natural-language search, or one local indexing pass — even though a
     /// self-hosted instance spends nearly all its time embedding nothing. Recommendations do not
     /// need it at all: they score seed vectors that already sit in the index, so only a typed query
@@ -263,6 +408,7 @@ public sealed class TextEmbedder(
                 _session = null;
                 _tokenizer = null;
                 ActiveProvider = null;
+                DropMappedPages();
                 logger.LogInformation(
                     "Unloaded the text embedder after {Minutes:F0} idle minute(s); it reloads on next use",
                     idle.TotalMinutes);
@@ -334,12 +480,12 @@ public sealed class TextEmbedder(
     }
 
     /// <summary>
-    /// No arena (see <see cref="OnnxMemoryOptions"/>) and two threads, which a 20-token query cannot
-    /// keep busy anyway. A local indexing batch gets several times slower on a many-core host; the
-    /// prebuilt artifact covers most installs, and only series it lacks are indexed here.
+    /// No arena (see <see cref="OnnxMemoryOptions"/>) and up to four threads. With prepacking off
+    /// for mapped weights, four threads recover ~25-35% of single-query and batch latency on
+    /// multi-core hosts at &lt;1 MB RSS, while 2-core NAS boxes stay capped at two.
     /// </summary>
     private static SessionOptions CpuSessionOptions() =>
-        OnnxMemoryOptions.Create(Math.Min(2, Environment.ProcessorCount), fixedShapes: false);
+        OnnxMemoryOptions.Create(Math.Min(4, Environment.ProcessorCount), fixedShapes: false);
 
     /// <summary>
     /// Builds the tokenizer the model's vocabulary needs. Three families, none interchangeable: the
@@ -455,18 +601,99 @@ public sealed class TextEmbedder(
             throw new InvalidOperationException("Embedder not initialized; call EnsureReadyAsync first");
         }
 
-        if (texts.Count == 0)
+        var batch = texts.Count;
+        if (batch == 0)
         {
             return [];
         }
 
-        var rows = texts.Select(Tokenize).ToArray();
-        var maxLen = rows.Max(r => r.Length);
-        var batch = rows.Length;
+        var rows = new long[batch][];
+        var maxLen = 0;
+        for (var b = 0; b < batch; b++)
+        {
+            var row = Tokenize(texts[b]);
+            rows[b] = row;
+            if (row.Length > maxLen)
+            {
+                maxLen = row.Length;
+            }
+        }
 
+        if (options.Model.Decoder is { } decoder)
+        {
+            return EmbedDecoderBatch(rows, batch, maxLen, decoder);
+        }
+
+        var total = batch * maxLen;
+        var poolable = total <= MaxPooledLongs;
+        var inputIdsBuf = poolable ? ArrayPool<long>.Shared.Rent(total) : new long[total];
+        var maskBuf = poolable ? ArrayPool<long>.Shared.Rent(total) : new long[total];
+        var typesBuf = _usesTokenTypeIds
+            ? (poolable ? ArrayPool<long>.Shared.Rent(total) : new long[total])
+            : null;
+        try
+        {
+            Array.Clear(inputIdsBuf, 0, total);
+            Array.Clear(maskBuf, 0, total);
+            if (typesBuf is not null)
+            {
+                Array.Clear(typesBuf, 0, total);
+            }
+
+            for (var b = 0; b < batch; b++)
+            {
+                var row = rows[b];
+                var rowOffset = b * maxLen;
+                row.AsSpan().CopyTo(inputIdsBuf.AsSpan(rowOffset, row.Length));
+                maskBuf.AsSpan(rowOffset, row.Length).Fill(1L);
+            }
+
+            long[] shape = [batch, maxLen];
+            using var inputIdsVal = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance, inputIdsBuf.AsMemory(0, total), shape);
+            using var maskVal = OrtValue.CreateTensorValueFromMemory(
+                OrtMemoryInfo.DefaultInstance, maskBuf.AsMemory(0, total), shape);
+            using var typesVal = typesBuf is not null
+                ? OrtValue.CreateTensorValueFromMemory(
+                    OrtMemoryInfo.DefaultInstance, typesBuf.AsMemory(0, total), shape)
+                : null;
+
+            var inputNames = typesVal is not null ? ThreeInputNames : TwoInputNames;
+            OrtValue[] inputValues = typesVal is not null
+                ? [inputIdsVal, maskVal, typesVal]
+                : [inputIdsVal, maskVal];
+
+            var pooled = options.Model.Pooling == EmbeddingPooling.Pooled;
+            var outputName = pooled ? PooledOutput : HiddenStateOutput;
+            var outputNames = ActiveProvider == EmbeddingProvider.Cpu
+                ? (pooled ? PooledOutputNames : HiddenStateOutputNames)
+                : _allOutputNames;
+            using var results = _session.Run(DefaultRunOptions, inputNames, inputValues, outputNames);
+            var outputIndex = outputNames.Length == 1 ? 0 : Array.IndexOf(outputNames, outputName);
+            var output = results[outputIndex >= 0 ? outputIndex : 0];
+            var dims = output.GetTensorTypeAndShape().Shape;
+            var dim = (int)dims[^1];
+            var seq = dims.Length > 2 ? (int)dims[1] : 1;
+            return ExtractVectors(output.GetTensorDataAsSpan<float>(), rows, batch, seq, dim, pooled);
+        }
+        finally
+        {
+            if (poolable)
+            {
+                ArrayPool<long>.Shared.Return(inputIdsBuf);
+                ArrayPool<long>.Shared.Return(maskBuf);
+                if (typesBuf is not null)
+                {
+                    ArrayPool<long>.Shared.Return(typesBuf);
+                }
+            }
+        }
+    }
+
+    private float[][] EmbedDecoderBatch(long[][] rows, int batch, int maxLen, DecoderGraph decoder)
+    {
         var inputIds = new DenseTensor<long>([batch, maxLen]);
         var mask = new DenseTensor<long>([batch, maxLen]);
-        var types = new DenseTensor<long>([batch, maxLen]); // all zero — single-segment
         for (var b = 0; b < batch; b++)
         {
             var row = rows[b];
@@ -477,68 +704,67 @@ public sealed class TextEmbedder(
             }
         }
 
-        var inputs = new List<NamedOnnxValue>
+        var inputs = new List<NamedOnnxValue>(3 + (decoder.Layers * 2))
         {
             NamedOnnxValue.CreateFromTensor("input_ids", inputIds),
             NamedOnnxValue.CreateFromTensor("attention_mask", mask),
         };
 
-        if (options.Model.Decoder is { } decoder)
+        // A causal export wants position_ids and a zero-length key/value pair per layer. The
+        // empty tensors are not optional: ONNX Runtime fails the run if a declared input is
+        // absent, and a prefill pass is exactly "no history yet", so length 0 is the correct
+        // value rather than a placeholder.
+        var positions = new DenseTensor<long>([batch, maxLen]);
+        for (var b = 0; b < batch; b++)
         {
-            // A causal export wants position_ids and a zero-length key/value pair per layer. The
-            // empty tensors are not optional: ONNX Runtime fails the run if a declared input is
-            // absent, and a prefill pass is exactly "no history yet", so length 0 is the correct
-            // value rather than a placeholder.
-            var positions = new DenseTensor<long>([batch, maxLen]);
-            for (var b = 0; b < batch; b++)
+            for (var t = 0; t < maxLen; t++)
             {
-                for (var t = 0; t < maxLen; t++)
-                {
-                    positions[b, t] = t;
-                }
-            }
-
-            inputs.Add(NamedOnnxValue.CreateFromTensor("position_ids", positions));
-            for (var layer = 0; layer < decoder.Layers; layer++)
-            {
-                var empty = new DenseTensor<float>([batch, decoder.KeyValueHeads, 0, decoder.HeadDimension]);
-                inputs.Add(NamedOnnxValue.CreateFromTensor($"past_key_values.{layer}.key", empty));
-                inputs.Add(NamedOnnxValue.CreateFromTensor($"past_key_values.{layer}.value", empty));
+                positions[b, t] = t;
             }
         }
-        else if (_usesTokenTypeIds)
+
+        inputs.Add(NamedOnnxValue.CreateFromTensor("position_ids", positions));
+        for (var layer = 0; layer < decoder.Layers; layer++)
         {
-            // Most encoders take a segment id per token. A decoder has no such input at all, and
-            // neither does the Gemma export, which is why this is asked of the graph and not assumed.
-            inputs.Add(NamedOnnxValue.CreateFromTensor(TokenTypeIdsInput, types));
+            var empty = new DenseTensor<float>([batch, decoder.KeyValueHeads, 0, decoder.HeadDimension]);
+            inputs.Add(NamedOnnxValue.CreateFromTensor($"past_key_values.{layer}.key", empty));
+            inputs.Add(NamedOnnxValue.CreateFromTensor($"past_key_values.{layer}.value", empty));
         }
 
         var pooled = options.Model.Pooling == EmbeddingPooling.Pooled;
         var outputName = pooled ? PooledOutput : HiddenStateOutput;
+        var outputNames = pooled ? PooledOutputNames : HiddenStateOutputNames;
         using var results = ActiveProvider == EmbeddingProvider.Cpu
-            ? _session.Run(inputs, [outputName])
-            : _session.Run(inputs);
+            ? _session!.Run(inputs, outputNames)
+            : _session!.Run(inputs);
         // Both supported precisions emit a float tensor: int8 models are QDQ graphs that dequantize
         // before the output, and fp32 is float by definition. See EmbeddingPrecision for why there
         // is no half-precision case to handle here.
         var output = results.First(r => r.Name == outputName).AsTensor<float>();
         var dim = output.Dimensions[^1];
+        ReadOnlySpan<float> data = output is DenseTensor<float> dense ? dense.Buffer.Span : output.ToArray();
+        var seq = output.Dimensions.Length > 2 ? output.Dimensions[1] : 1;
+        return ExtractVectors(data, rows, batch, seq, dim, pooled);
+    }
+
+    private float[][] ExtractVectors(
+        ReadOnlySpan<float> data, long[][] rows, int batch, int seq, int dim, bool pooled)
+    {
+        // A Matryoshka-trained model keeps its leading dimensions meaningful on their own, so a
+        // profile narrower than the graph takes those and renormalizes.
+        var width = Math.Min(dim, options.Dimensions);
         var mean = options.Model.Pooling == EmbeddingPooling.Mean;
 
         if (pooled)
         {
-            // Already [batch, dim] and already unit length; the normalize below is a no-op kept for
-            // the invariant rather than for the arithmetic. Masking happened inside the graph, so
-            // padding is handled there and the row lengths are not needed here.
+            // Already [batch, dim] and unit length, so the normalize below only matters when the
+            // profile truncates. Masking happened inside the graph, so padding is handled there
+            // and the row lengths are not needed here.
             var done = new float[batch][];
             for (var b = 0; b < batch; b++)
             {
-                var vec = new float[dim];
-                for (var h = 0; h < dim; h++)
-                {
-                    vec[h] = output[b, h];
-                }
-
+                var vec = new float[width];
+                data.Slice(b * dim, width).CopyTo(vec);
                 EmbeddingMath.NormalizeInPlace(vec);
                 done[b] = vec;
             }
@@ -549,7 +775,7 @@ public sealed class TextEmbedder(
         var vectors = new float[batch][];
         for (var b = 0; b < batch; b++)
         {
-            var vec = new float[dim];
+            var vec = new float[width];
             if (options.Model.Pooling == EmbeddingPooling.LastToken)
             {
                 // The final REAL token, not the final padded one. Sequences are right-padded to the
@@ -557,10 +783,7 @@ public sealed class TextEmbedder(
                 // longest - and in a causal model only the last real position has attended to the
                 // whole sequence, which is the entire reason this pooling exists.
                 var last = rows[b].Length - 1;
-                for (var h = 0; h < dim; h++)
-                {
-                    vec[h] = output[b, last, h];
-                }
+                data.Slice(((b * seq) + last) * dim, width).CopyTo(vec);
             }
             else if (mean)
             {
@@ -570,23 +793,21 @@ public sealed class TextEmbedder(
                 var length = rows[b].Length;
                 for (var t = 0; t < length; t++)
                 {
-                    for (var h = 0; h < dim; h++)
+                    var tokenSlice = data.Slice(((b * seq) + t) * dim, width);
+                    for (var h = 0; h < width; h++)
                     {
-                        vec[h] += output[b, t, h];
+                        vec[h] += tokenSlice[h];
                     }
                 }
 
-                for (var h = 0; h < dim; h++)
+                for (var h = 0; h < width; h++)
                 {
                     vec[h] /= length;
                 }
             }
             else
             {
-                for (var h = 0; h < dim; h++)
-                {
-                    vec[h] = output[b, 0, h]; // CLS token = position 0
-                }
+                data.Slice(b * seq * dim, width).CopyTo(vec); // CLS token = position 0
             }
 
             EmbeddingMath.NormalizeInPlace(vec);
@@ -616,6 +837,15 @@ public sealed class TextEmbedder(
     {
         BertTokenizer bert => bert.EncodeToIds(text, addSpecialTokens: true),
         _ => tokenizer.EncodeToIds(text),
+    };
+
+    /// <summary>A SentencePiece id in XLM-R's fairseq layout. See <see cref="EmbeddingModelProfile.FairseqTokenIds"/>.</summary>
+    internal static long FairseqId(int id) => id switch
+    {
+        0 => 3,
+        1 => 0,
+        2 => 2,
+        _ => id + 1L,
     };
 
     private IReadOnlyList<int> Encode(string text) => _tokenizer is { } t
@@ -656,10 +886,16 @@ public sealed class TextEmbedder(
             count = Math.Min(ids.Count, options.MaxTokens - 1);
         }
 
+        var fairseq = options.Model.FairseqTokenIds;
         var tokens = new long[isDecoder ? count + 1 : Math.Max(count, 2)];
         for (var i = 0; i < count; i++)
         {
-            tokens[i] = ids[i];
+            tokens[i] = fairseq ? FairseqId(ids[i]) : ids[i];
+        }
+
+        if (fairseq && ids.Count > options.MaxTokens)
+        {
+            tokens[count - 1] = options.Model.EndOfSequenceToken;
         }
 
         if (isDecoder)

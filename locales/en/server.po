@@ -3781,3 +3781,116 @@ msgstr "Discover Weekly is ready"
 #: src/Maki.Api/Services/DiscoverWeeklyService.cs
 msgid "inbox.discoverWeekly.body"
 msgstr "{count, plural, one {# new series} other {# new series}} picked for this week."
+
+#. Shared by the five artifact installers when a second install starts while one is running.
+#: src/Maki.Metadata/Embedding/PrebuiltIndexInstaller.cs
+msgid "install.alreadyRunning"
+msgstr "An install of this download is already running."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.current"
+msgstr "The local also-finished table is already current."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.disabled"
+msgstr "The also-finished channel is turned off."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.evaluationBuild"
+msgstr "The published also-finished table is an evaluation build."
+
+#. {weights} is the raw install count.
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.installed"
+msgstr "Installed {weights, plural, one {# also-finished weight} other {# also-finished weights}}"
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.manifestMalformed"
+msgstr "The also-finished table manifest is malformed."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.manifestUnavailable"
+msgstr "Could not read the also-finished table manifest."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.schemaNewer"
+msgstr "The published also-finished table uses a newer schema than this build reads."
+
+#: src/Maki.Metadata/Ease/EaseInstaller.cs
+msgid "install.ease.truncated"
+msgstr "The published also-finished table looks truncated; ignoring it."
+
+#: src/Maki.Metadata/Embedding/EmbeddingModelSwitcher.cs
+msgid "install.embeddingModel.switchFailed"
+msgstr "The model switch failed. Check the server log for details."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.current"
+msgstr "The local feel vectors are already current."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.disabled"
+msgstr "Feel vectors are turned off."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.evaluationBuild"
+msgstr "The published feel vectors are an evaluation build."
+
+#. {items} is the raw install count.
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.installed"
+msgstr "Installed {items, plural, one {# feel vector} other {# feel vectors}}"
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.manifestMalformed"
+msgstr "The feel vector manifest is malformed."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.manifestUnavailable"
+msgstr "Could not read the feel vector manifest."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.schemaNewer"
+msgstr "The published feel vectors use a newer schema than this build reads."
+
+#: src/Maki.Metadata/Feel/FeelVectorInstaller.cs
+msgid "install.feelVectors.truncated"
+msgstr "The published feel vectors look truncated; ignoring them."
+
+#. Identical wording in CoReadInstaller and RecoGraphInstaller, so one key covers both.
+#: src/Maki.Metadata/CoRead/CoReadInstaller.cs
+msgid "install.graph.evaluationBuild"
+msgstr "The published graph is an evaluation build; ignoring it."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.current"
+msgstr "The local page-share table is already current."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.disabled"
+msgstr "The page-share penalty is turned off."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.evaluationBuild"
+msgstr "The published page-share table is an evaluation build."
+
+#. {rows} is the raw install count.
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.installed"
+msgstr "Installed {rows, plural, one {# page-share row} other {# page-share rows}}"
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.manifestMalformed"
+msgstr "The page-share table manifest is malformed."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.manifestUnavailable"
+msgstr "Could not read the page-share table manifest."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.schemaNewer"
+msgstr "The published page-share table uses a newer schema than this build reads."
+
+#: src/Maki.Metadata/PageShare/PageShareInstaller.cs
+msgid "install.pageShare.truncated"
+msgstr "The published page-share table looks truncated; ignoring it."
