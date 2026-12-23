@@ -172,7 +172,7 @@ export function DiscoverLibraryRail({
           // 410 means this mutation id belongs to an add that committed and was then deleted. The
           // id is sticky so a retry cannot double-add; keeping it after a 410 would make every
           // later press fail the same way, so adding again becomes a genuinely new operation.
-          if (error.message.startsWith('API 410')) addMutationId.current = null
+          if (error instanceof Error && error.message.startsWith('API 410')) addMutationId.current = null
         },
       )
   }
