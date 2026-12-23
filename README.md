@@ -86,6 +86,9 @@ fork, are not documented here.
 
 ### Reader
 
+- Added adaptive scrolling: in Continuous mode, screen turns stop at the gaps between panels.
+- Added optional hiding of scanlator credit pages, with a list of release groups in Settings.
+- Added aggregator watermark removal (Settings).
 - Added vertical navigation and smooth scrolling for long strips.
 - Added a zoom slider that works with every fit mode, including narrowing webtoon strips on wide
   screens, and a reading progress line using the series' spine colour.
@@ -124,6 +127,12 @@ fork, are not documented here.
 - Added regression tests for reader selection, reading status, downloads, deletion, page counts,
   schema repair, spine colours and figure uploads, plus `npm run check:shelf-physics`.
 - Extracted new interface strings into the existing translation catalogues.
+
+### Sources and discovery
+
+- Added MangaTaro, Voyce.me and Tapas as built-in sources.
+- Added AniList reviews and Kitsu reactions beside MyAnimeList reviews.
+- Added alerts for new sequels and spin-offs of series you read.
 
 ## Complete commit list
 
