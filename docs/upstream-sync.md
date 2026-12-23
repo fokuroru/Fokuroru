@@ -2,6 +2,50 @@
 
 Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never merged wholesale.
 
+## 2026-12-23
+
+- Upstream checked through `8f659278e` (v0.41.0, 2026-12-18). 622 new commits since v0.39.0: 27 clean, 42 soft, 550 hard, 3 already in.
+- The 15 "did not apply" commits from 2026-12-07 are all in `main` already.
+- Merged 18 on branch `upstream-sync-2026-12-23`.
+
+### Merged
+- 1eec2fa06 fix(housekeeping): keep page caches a requeued download is using
+- 9d5bc0349 fix(auth): refuse events hub connections from another origin
+- 255d940a6 fix(frontend): restore @emnapi/runtime entry in package-lock.json
+- 6ed88004b test: run the repack lane test alone so other import tests cannot hold its lanes
+- 4b26ec179 fix(discover): stop the hop glide showing a horizontal scrollbar
+- 02e5d8257 fix(downloads): stop Deluge remembering "no labels" after a passing error
+- 777f66028 fix(scrobble): prefer the manga over a light novel of the same title
+- 6ade03547 fix(upgrades): treat a release with no size as over the auto-grab ceiling
+- d3165fec9 fix(library): refuse a series rename onto a folder another series owns
+- b6d998179 fix(import): cap how far an archive may expand when repacked
+- de5c31cd6 fix(requests): cap a series request's note at 1000 characters
+- 50513999f fix(metadata): check free disk space before downloading the MangaBaka dump
+- 9672b6354 fix(shell): ignore palette keys while an IME is composing
+- 62cf867bb fix(discover): don't reopen the preview reader on its own
+- a39ca6429 fix(discover): finish an add even when the card closes before it answers
+- 2c1058df6 fix(enhance): disable Save on the upscaling card while no model is ticked
+- d24be6ae2 fix(requests): cap a request note at the server's 1,000 characters
+- c23cbec2e perf(recommendations): drop the dump from page cache after the recommendable count and the embedding pass
+
+The events hub now refuses other origins (9d5bc0349): a reverse proxy must pass the original `Host`.
+
+### Held back
+- efc014f08 (turns adaptive scrolling on in saved reader prefs): rewrites user settings; upstream's matching default change (b31fa274f) does not apply.
+- e92e22e2d (OPDS folded last page): its tests fail against the fork's progress policy.
+- 59fdf4ca1 (tracker outage back-off): needs `TrackerBackOffException` and the sync-loop handling.
+- 7a636808f (quieter bin logging): depends on recycle bin code the fork lacks. Cosmetic.
+- 1e25b5928, f8f644c4c, 5945d3d96, 40e35969c, 7711a523e, 9af2d4867, e08e9b4ad (page conversion): conflict with the fork's hand port.
+
+### Recommended hand ports
+- Upgrade safety, originals can be lost: 4c1e76a80, 7f0ec1a53, ea9f896d0. Medium.
+- SSO links by email only to a verified address: f3507a433. Small.
+- API key and OPDS token minting needs this session's own sign-in: 2c9dccbd8, cd4a73400. Small to medium.
+- Saving an empty tracker secret no longer deletes it: 500bfd599 (plus 19227877d, 63d2a2ba1). Small to medium.
+- Torrent import and deleted-chapter edge cases: a4d061845, 2c01eca10. Small.
+- Offline screen instead of sign-in while the server restarts (6116cc75b), refetch after reconnect (1534cd820), Discover grid crash on fast scroll (c5e848fc9). Small.
+- Review d4d7fb32f (bundle of API and auth fixes) item by item.
+
 ## 2026-12-07
 
 - Upstream checked through `upstream/main` (v0.39.0, last commit 2026-12-03). Merge base `667248fc5` (2026-10-04).
