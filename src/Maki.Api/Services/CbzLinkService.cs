@@ -1,4 +1,5 @@
-﻿using Maki.Core.ComicInfo;
+﻿using Maki.Core.Images;
+using Maki.Core.ComicInfo;
 using Maki.Core.Configuration;
 using Maki.Core.Entities;
 using Maki.Core.Import;
@@ -84,7 +85,13 @@ public class CbzLinkService(
             var relativePath = Path.Combine(folderName, Path.GetRelativePath(seriesDir, file));
 
             var key = LibraryPaths.ComparisonKey(relativePath);
-            if (existing.TryGetValue(key, out var chapterFile))
+            var known = existing.TryGetValue(key, out var chapterFile);
+            if (ComicFile.IsCbz(file) && (!known || chapterFile!.Size != new FileInfo(file).Length))
+            {
+                RejoinSlicedPages(file);
+            }
+
+            if (chapterFile is not null)
             {
                 // The spelling on disk wins: a row written under the other separator, or with
                 // different casing, is repaired here rather than duplicated.
@@ -564,6 +571,21 @@ public class CbzLinkService(
             chapter.ChapterFileId = volumeFiles
                 .FirstOrDefault(x => volume >= x.Start && volume <= x.End)
                 .File?.Id ?? chapter.ChapterFileId;
+        }
+    }
+
+    private void RejoinSlicedPages(string path)
+    {
+        try
+        {
+            if (SliceRejoiner.TryRejoin(path))
+            {
+                logger.LogInformation("Rejoined sliced pages in {File}; the original is kept as .bak", path);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not rejoin sliced pages in {File}", path);
         }
     }
 

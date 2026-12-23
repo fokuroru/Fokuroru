@@ -70,6 +70,8 @@ fork, are not documented here.
 - Added measured page counts and per-chapter file deletion to the chapter table.
 - Added Mark previous chapters as read from a chapter's menu.
 - Displayed when a read chapter's file is due for automatic deletion.
+- Rejoined manga pages that arrive cut into equal-height strips when a new file is linked (import
+  or rescan). The original is kept beside it as `.cbz.bak`.
 
 ### Downloads and file retention
 
