@@ -369,7 +369,7 @@ public sealed partial class SuwayomiSource(
     internal static decimal? NumberOf(SuwayomiChapter chapter) =>
         chapter.ChapterNumber < 0 || VolumeOnly().IsMatch(chapter.Name) ? null : (decimal)chapter.ChapterNumber;
 
-    [GeneratedRegex(@"^\s*vol(?:ume|\.)?\s*\d+\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*vol(?:ume|\.)?\s*\d+[^\p{L}\p{N}]*$", RegexOptions.IgnoreCase)]
     private static partial Regex VolumeOnly();
 
     [GeneratedRegex(@"^\s*(?:vol(?:ume)?\.?\s*\d+\s*)?(?:ch(?:apter)?\.?\s*\d+(?:\.\d+)?)\s*[-:]\s*(.+)$", RegexOptions.IgnoreCase)]

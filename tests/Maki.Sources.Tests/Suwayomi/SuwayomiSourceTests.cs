@@ -429,6 +429,7 @@ public class SuwayomiSourceTests
     [Theory]
     [InlineData("Volume 2", 2.0, null)]
     [InlineData("Vol.3", 3.0, null)]
+    [InlineData("Volume 11 💵", 11.0, null)]
     [InlineData("Vol. 2 Vol.2 Ch.34", 34.0, "34")]
     [InlineData("Chapter 2: How Big is She", 2.0, "2")]
     [InlineData("Ch. null Pilot chapter", -1.0, null)]
