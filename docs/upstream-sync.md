@@ -2,6 +2,18 @@
 
 Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never merged wholesale.
 
+## 2026-12-23: feature ports (branch port/features)
+
+Ported: MangaTaro, Voyce.me and Tapas sources; AniList reviews and Kitsu reactions; new sequel and spin-off alerts; adaptive scrolling; credit page hiding and release groups.
+
+Fork limits of these ports:
+- Adaptive scrolling is wired into the fork's screen step; upstream's debug panel is not included.
+- Credit hiding drops whole pages only, not a banner fused into a page, and does not warm the next chapter ahead.
+- Naming a release group never renames files.
+- Sequel alerts do not skip shortlisted works (no shortlist here).
+
+Still to port: Discover Weekly, then the newer recommendation engine.
+
 ## 2026-12-23
 
 - Upstream checked through `8f659278e` (v0.41.0, 2026-12-18). 622 new commits since v0.39.0: 27 clean, 42 soft, 550 hard, 3 already in.

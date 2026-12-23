@@ -40,3 +40,7 @@ the release carries a `LICENSES.txt` with the full licence texts. The same texts
 - Author: bloc97
 - Licence: MIT. The copyright and permission notice is kept in the header of each file.
 - Source: https://github.com/bloc97/Anime4K, commit `7684e9586f8dcc738af08a1cdceb024cc184f426`
+
+## PP-OCRv3 text models
+
+`src/Maki.Api/OcrModels` ships PaddleOCR detection and recognition models under the Apache License 2.0 (see the licence file beside them).
