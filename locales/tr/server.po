@@ -5146,7 +5146,7 @@ msgstr ""
 msgid "error.series.invalidPageConversion"
 msgstr ""
 
-#. English: A note can be at most {max} characters
 #: src/Maki.Api/Controllers/SeriesRequestsController.cs
+#. English: A note can be at most {max} characters
 msgid "error.requests.noteTooLong"
 msgstr ""
