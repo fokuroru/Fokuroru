@@ -1,5 +1,6 @@
 import { Button, Center, Stack, Text } from '@mantine/core'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../../api/client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { notifications } from '@mantine/notifications'
@@ -184,11 +185,31 @@ export default function ReaderPage() {
     [measureAspect, pageCount],
   )
   const groups = useMemo(() => (prefs.mode === 'vertical' ? [] : stripGroups(strip, pageCount)), [strip, pageCount, prefs.mode])
-  const spreads = useSpreads(bookUrls.length, wide, prefs.mode === 'double', prefs.mode === 'vertical' ? undefined : pageCount, groups)
+  const allSpreads = useSpreads(bookUrls.length, wide, prefs.mode === 'double', prefs.mode === 'vertical' ? undefined : pageCount, groups)
   const pagedUrls = useStitched(bookUrls, groups)
   // The strips live inside their page's stitched image, so the book draws only the page.
   const stripped = useMemo(() => new Set(groups.flatMap((group) => group.slice(1))), [groups])
   const drawn = useCallback((spread: number[]) => spread.filter((index) => !stripped.has(index)), [stripped])
+  // Credit and notice pages left out are display only: page indexes stay the chapter's own.
+  const { data: credits } = useQuery({
+    queryKey: ['reader-credits', chapterId, manifest?.pageVersion],
+    queryFn: () => api<{ headPages: number; tailPages: number }>(`/reader/chapter/${chapterId}/credits`),
+    enabled: prefs.hideCredits && pageCount >= 6 && manifest?.chapterId === chapterId,
+    staleTime: Infinity,
+  })
+  const head = prefs.hideCredits ? (credits?.headPages ?? 0) : 0
+  const tail = prefs.hideCredits ? (credits?.tailPages ?? 0) : 0
+  const hidden = useMemo(
+    () => new Set(Array.from({ length: pageCount }, (_, i) => i).filter((i) => i < head || i >= pageCount - tail)),
+    [pageCount, head, tail],
+  )
+  const spreads = useMemo(
+    () => (hidden.size === 0 ? allSpreads : allSpreads.map((s) => s.filter((i) => !hidden.has(i))).filter((s) => s.length > 0)),
+    [allSpreads, hidden],
+  )
+  useEffect(() => {
+    if (hidden.has(page)) seekToPage(page < head ? head : pageCount - 1 - tail)
+  }, [hidden, page, head, tail, pageCount, seekToPage])
   const drawnSpreads = useMemo(() => spreads.map(drawn), [spreads, drawn])
   const spreadIndex = useMemo(() => spreadIndexOf(spreads, page), [spreads, page])
   const drawnSpread = useMemo(() => drawn(spreads[spreadIndex] ?? [0]), [drawn, spreads, spreadIndex])
@@ -203,7 +224,9 @@ export default function ReaderPage() {
   // half is up, so until then the position on record stops a page short.
   const heldBack = splitting && half === 0 && wide[shownTo] && shownTo >= pageCount - 1
   const lastPage = Math.max(0, pageCount - 1)
-  const recordedTo = Math.min(lastPage, heldBack ? Math.max(0, shownTo - 1) : shownTo)
+  // The last page shown completes the chapter, as the real last page does.
+  const reached = tail > 0 && shownTo >= pageCount - 1 - tail ? lastPage : shownTo
+  const recordedTo = Math.min(lastPage, heldBack ? Math.max(0, shownTo - 1) : reached)
   // On the blank pages or the back cover, everything that names a page names the last real one.
   const shownPage = contentPage(page, pageCount)
   const shownLast = Math.min(shownTo, lastPage)
@@ -900,6 +923,7 @@ export default function ReaderPage() {
           {prefs.mode === 'vertical' ? (
             <ContinuousView
               urls={urls}
+              hidden={hidden}
               page={page}
               onPageChange={setPage}
               seekVersion={seekVersion}

@@ -1,7 +1,9 @@
+import { CreditGroupsModal } from '../components/settings/CreditGroupsModal'
+import { api } from '../api/client'
 import { UpscalingSection } from './settings/UpscalingSection'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import { nativeApp } from '../lib/nativeApp'
 import { RecycleBinSection } from './settings/RecycleBinSection'
 import { PageConversionSection } from './settings/PageConversionSection'
@@ -522,9 +524,30 @@ function WatermarkSection() {
   const { t } = useLingui()
   const { data } = useWatermarkSettings()
   const save = useSaveWatermarkSettings()
+  const queryClient = useQueryClient()
+  const creditKey = ['settings', 'creditscan']
+  const [groupsOpen, setGroupsOpen] = useState(false)
+  const creditScan = useQuery({ queryKey: creditKey, queryFn: () => api<{ enabled: boolean }>('/settings/creditscan') })
+  const saveCreditScan = useMutation({
+    mutationFn: (settings: { enabled: boolean }) =>
+      api('/settings/creditscan', { method: 'PUT', body: JSON.stringify(settings) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: creditKey }),
+  })
 
   return (
-    <SettingsSection id="watermarks" title={<Trans>Watermarks</Trans>}>
+    <SettingsSection id="watermarks" title={<Trans>Watermarks and credit pages</Trans>}>
+      <Switch
+        mb="md"
+        label={t`Find credit pages in the background`}
+        description={t`Searches chapters for repeated credit and recruitment pages ahead of reading. Turn on "Hide credit pages" in a reading profile to leave them out.`}
+        checked={creditScan.data?.enabled ?? false}
+        disabled={creditScan.data == null}
+        onChange={(e) => saveCreditScan.mutate({ enabled: e.currentTarget.checked })}
+      />
+      <Button variant="light" size="xs" mb="md" onClick={() => setGroupsOpen(true)}>
+        <Trans>Release groups</Trans>
+      </Button>
+      <CreditGroupsModal opened={groupsOpen} onClose={() => setGroupsOpen(false)} />
       <Switch
         label={t`Remove aggregator watermarks`}
         description={t`Learns the logo a site stamps on a series' pages and takes it out as pages are served and before they are upscaled. Files on disk stay as they are.`}

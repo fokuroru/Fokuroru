@@ -610,6 +610,13 @@ function ProfileEditor({
       />
       <Switch
         size="sm"
+        label={t`Hide credit pages`}
+        description={t`Leave out credit and recruitment pages that repeat at the start or end of chapters.`}
+        checked={prefs.hideCredits}
+        onChange={(e) => set({ hideCredits: e.currentTarget.checked })}
+      />
+      <Switch
+        size="sm"
         label={t`Adaptive scrolling`}
         description={t`In Continuous, screen turns look for gaps between panels.`}
         checked={prefs.adaptiveScroll}

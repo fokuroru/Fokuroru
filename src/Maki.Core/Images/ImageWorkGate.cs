@@ -132,6 +132,27 @@ public static class ImageWorkGate
         }
     }
 
+    /// <summary>A permit and its pixel weight until disposed, for work that cannot be one delegate.</summary>
+    public static async Task<IDisposable> HoldAsync(int megapixels, CancellationToken ct = default)
+    {
+        megapixels = Math.Clamp(megapixels, 1, BudgetMegapixels);
+        await EnterAsync(megapixels, ct);
+        return new Held(megapixels);
+    }
+
+    private sealed class Held(int megapixels) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                Exit(megapixels);
+            }
+        }
+    }
+
     public static Task<T> RunAsync<T>(Func<Task<T>> work, CancellationToken ct = default) =>
         RunAsync(work, 1, ct);
 

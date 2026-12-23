@@ -1,0 +1,1 @@
+- **Hide credit pages.** Scanlator credit and recruitment pages that repeat at the start or end of chapters can be left out of the reader, per reading profile. A background scan finds them, and Settings lists the release groups it recognised. Files on disk are not changed.

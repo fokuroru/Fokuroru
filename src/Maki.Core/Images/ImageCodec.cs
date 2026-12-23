@@ -338,6 +338,27 @@ public static class ImageCodec
                 keep: Enums.ForeignKeep.None), "webp", width, height, bands);
     }
 
+    /// <summary>
+    /// The top <paramref name="share"/> of the image, or the bottom one when <paramref name="bottom"/>, as a JPEG
+    /// at most <paramref name="width"/> wide (never enlarged). Shrunk before the crop, as
+    /// <see cref="JpegThumbnail"/> does.
+    /// </summary>
+    public static byte[] JpegRegion(byte[] source, double share, bool bottom, int width, int quality)
+    {
+        using var thumb = VipsImage.ThumbnailBuffer(source, width, height: 10_000_000, size: Enums.Size.Down, outputProfile: "srgb");
+        var height = Math.Clamp((int)Math.Round(thumb.Height * Math.Clamp(share, 0, 1)), 1, thumb.Height);
+        if (height == thumb.Height)
+        {
+            return SaveJpeg(thumb, quality);
+        }
+
+        using var region = thumb.Crop(0, bottom ? thumb.Height - height : 0, thumb.Width, height);
+        return SaveJpeg(region, quality);
+    }
+
+    public static VipsImage Load(ReadOnlySpan<byte> bytes, Enums.Access? access = null, Enums.FailOn? failOn = null) =>
+        VipsImage.NewFromBuffer(bytes.ToArray(), access: access, failOn: failOn);
+
     internal static VipsImage Open(byte[] bytes) => VipsImage.NewFromBuffer(bytes, access: Enums.Access.Sequential);
 
     internal static VipsImage ThumbnailFile(string path, int width, int height) =>

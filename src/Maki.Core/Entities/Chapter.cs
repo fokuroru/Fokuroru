@@ -101,6 +101,8 @@ public class Chapter
     public static bool IsRemoved(Chapter c) => c.ChapterFileId == null && c.FileRemovedAt != null;
 
     /// <summary>A special is a decimal-numbered chapter (10.5 omake etc.); one-shots are not specials.</summary>
+    public static bool IsVolumeEntry(Chapter c) => c.Number is null && !c.IsOneShot && c.Volume is not null;
+
     public static bool IsSpecial(decimal? number) => number is { } n && n % 1 != 0;
 
     /// <summary>

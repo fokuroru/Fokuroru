@@ -160,6 +160,24 @@ public class SettingsController(
         return Ok(request);
     }
 
+    /// <summary>The background credit page scan, on unless an admin turns it off.</summary>
+    public record CreditScanSettings(bool Enabled);
+
+    [HttpGet("creditscan")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> GetCreditScan(CancellationToken ct) =>
+        Ok(new CreditScanSettings(await settings.GetAsync(SettingKeys.CreditScanEnabled, ct) != "false"));
+
+    [HttpPut("creditscan")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> SetCreditScan([FromBody] CreditScanSettings request,
+        [FromServices] CreditScanWorker creditScan, CancellationToken ct)
+    {
+        await settings.SetAsync(SettingKeys.CreditScanEnabled, request.Enabled ? "true" : "false", ct);
+        creditScan.SetEnabled(request.Enabled);
+        return Ok(request);
+    }
+
     public record SetupStatus(bool Completed);
     /// <param name="ItemTimeoutMinutes">
     /// Wall-clock cap on one chapter download before the worker abandons it. 0 means no cap.

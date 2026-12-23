@@ -5175,3 +5175,39 @@ msgstr "{count, plural, one {# новое произведение} few {# но�
 #, fuzzy
 msgid "inbox.relatedWorks.title"
 msgstr "Новые продолжения и спин-оффы"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: That value is not one Maki knows
+#, fuzzy
+msgid "error.creditGroups.invalidValue"
+msgstr "Такого значения Maki не знает"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: Enter a group name
+#, fuzzy
+msgid "error.creditGroups.nameRequired"
+msgstr "Введите название группы"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: A group name can be at most 100 characters
+#, fuzzy
+msgid "error.creditGroups.nameTooLong"
+msgstr "Название группы может быть не длиннее 100 символов"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: Pick at least one credit notice
+#, fuzzy
+msgid "error.creditGroups.noNotices"
+msgstr "Выберите хотя бы одну пометку о титрах"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: That credit notice no longer exists
+#, fuzzy
+msgid "error.creditGroups.noticeNotFound"
+msgstr "Этой пометки о титрах больше нет"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: A site ad cannot name a release group
+#, fuzzy
+msgid "error.creditGroups.siteHasNoGroup"
+msgstr "Реклама сайта не может называть группу релиза"

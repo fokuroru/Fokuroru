@@ -49,6 +49,8 @@ export interface ReaderPrefs {
   smoothScroll: boolean
   /** In Continuous, screen turns stop at the gaps between panels. */
   adaptiveScroll: boolean
+  /** Leave out the credit and notice pages that repeat at the start or end of chapters. */
+  hideCredits: boolean
   /** Percent the page images are dimmed by; 0 leaves them untouched. */
   dim: number
   filter: ReaderFilter
@@ -135,6 +137,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   navigation: 'auto',
   smoothScroll: true,
   adaptiveScroll: true,
+  hideCredits: false,
   dim: 0,
   filter: 'none',
   keepAwake: true,

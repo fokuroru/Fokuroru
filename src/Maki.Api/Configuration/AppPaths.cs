@@ -23,6 +23,8 @@ public class AppPaths
         Directory.CreateDirectory(BackupDir);
     }
 
+    internal static string ResolveConfigDir() => Resolve();
+
     private static string Resolve()
     {
         var configured = Environment.GetEnvironmentVariable("MAKI_CONFIG_DIR");

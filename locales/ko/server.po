@@ -5175,3 +5175,39 @@ msgstr "{count, plural, other {읽은 시리즈와 관련된 새 작품 #개.}}"
 #, fuzzy
 msgid "inbox.relatedWorks.title"
 msgstr "새 속편과 스핀오프"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: That value is not one Maki knows
+#, fuzzy
+msgid "error.creditGroups.invalidValue"
+msgstr "Maki가 알지 못하는 값입니다"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: Enter a group name
+#, fuzzy
+msgid "error.creditGroups.nameRequired"
+msgstr "그룹 이름을 입력하세요"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: A group name can be at most 100 characters
+#, fuzzy
+msgid "error.creditGroups.nameTooLong"
+msgstr "그룹 이름은 최대 100자까지 가능합니다"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: Pick at least one credit notice
+#, fuzzy
+msgid "error.creditGroups.noNotices"
+msgstr "크레딧 고지를 하나 이상 고르세요"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: That credit notice no longer exists
+#, fuzzy
+msgid "error.creditGroups.noticeNotFound"
+msgstr "그 크레딧 고지는 더 이상 없습니다"
+
+#: src/Maki.Api/Services/CreditGroupsService.cs
+#. English: A site ad cannot name a release group
+#, fuzzy
+msgid "error.creditGroups.siteHasNoGroup"
+msgstr "사이트 광고는 릴리스 그룹 이름을 지정할 수 없습니다"

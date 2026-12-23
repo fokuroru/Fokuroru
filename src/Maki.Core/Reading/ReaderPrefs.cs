@@ -101,7 +101,9 @@ public record ReaderPrefsSpec(
     /// </summary>
     string EvenPages = ReaderPrefsSpec.EvenStretch,
     /// <summary>In continuous mode, screen turns stop at the gaps between panels.</summary>
-    bool AdaptiveScroll = true)
+    bool AdaptiveScroll = true,
+    /// <summary>Leave out the credit and notice pages that repeat at the start or end of chapters. Display only.</summary>
+    bool HideCredits = false)
 {
     public const string AlignCenter = "center";
     public const string EvenStretch = "stretch";

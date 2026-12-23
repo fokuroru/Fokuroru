@@ -94,7 +94,9 @@ msgid "{0, plural, one {# chapter selected} other {# chapters selected}}"
 msgstr "{0, plural, other {# 个章节已选中}}"
 
 #. placeholder {0}: chapterIds.length
+#. placeholder {0}: g.chapters
 #: src/components/LinkFileToChaptersModal.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #, fuzzy
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, other {# 个章节}}"
@@ -220,6 +222,11 @@ msgstr ""
 #, fuzzy
 msgid "{0, plural, one {# title} other {# titles}}"
 msgstr "{0, plural, other {# 个标题}}"
+
+#. placeholder {0}: group.unconfirmed
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{0, plural, one {# to confirm} other {# to confirm}}"
+msgstr ""
 
 #. placeholder {0}: selected.length
 #: src/components/SourceMappingsSection.tsx
@@ -611,6 +618,14 @@ msgstr "{chapterCount, plural, other {# 个章节}}"
 msgid "{chapterMinChip}–{chapterMaxChip} ch"
 msgstr "{chapterMinChip}–{chapterMaxChip} 章"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{chapters, plural, one {# chapter in {series} series} other {# chapters in {series} series}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{chapters, plural, one {# chapter} other {# chapters}}"
+msgstr ""
+
 #: src/pages/SeriesDetailPage.tsx
 msgid "{chaptersChecked, plural, one {Upgrade scan finished: no better copy for the # chapter checked} other {Upgrade scan finished: no better copies for the # chapters checked}}"
 msgstr ""
@@ -664,6 +679,10 @@ msgstr "{completeVolumes, plural, other {# 个卷已完整}}"
 msgid "{conditionCount, plural, one {# condition} other {# conditions}}"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{conflicts, plural, one {# file carries notices that name different groups, so it was left without one.} other {# files carry notices that name different groups, so they were left without one.}}"
+msgstr ""
+
 #: src/pages/ScrobblePage.tsx
 #, fuzzy
 msgid "{connected} connected"
@@ -678,6 +697,10 @@ msgstr "{connectedCount, plural, other {# 个已连接}}"
 #, fuzzy
 msgid "{count, plural, one {# ch} other {# ch}}"
 msgstr "{count, plural, other {# 章}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{count, plural, one {# chapter carries these notices and has no group yet. It gets {title}.} other {# chapters carry these notices and have no group yet. They get {title}.}}"
+msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy
@@ -704,6 +727,10 @@ msgstr "{count, plural, other {# 个未读}}"
 msgid "{count, plural, one {Delete # archive?} other {Delete # archives?}}"
 msgstr "{count, plural, other {删除 # 个归档？}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{count, plural, one {Give to # chapter} other {Give to # chapters}}"
+msgstr ""
+
 #: src/components/discover/RecommendationFeedbackMenu.tsx
 #, fuzzy
 msgid "{count, plural, one {Hidden # title} other {Hidden # titles}}"
@@ -725,6 +752,10 @@ msgstr "{count, plural, other {显示受影响的 # 部作品}}"
 
 #: src/components/import/MihonSummary.tsx
 msgid "{created, plural, one {# series added} other {# series added}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{currentMissing, plural, =0 {Give to chapters} one {Give to # chapter} other {Give to # chapters}}"
 msgstr ""
 
 #: src/pages/stats/ActivityFeed.tsx
@@ -894,6 +925,10 @@ msgstr ""
 #, fuzzy
 msgid "{granted, plural, one {# granted} other {# granted}}"
 msgstr "{granted, plural, other {已授予 # 个}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{groupCount, plural, one {# group} other {# groups}}"
+msgstr ""
 
 #: src/components/ui/CoverCard.tsx
 msgid "{have} of {totalLabel}"
@@ -1136,6 +1171,14 @@ msgstr "{minutes, plural, other {还剩约 # 分钟}}"
 msgid "{minutesPerChapter} min / ch"
 msgstr "{minutesPerChapter} 分钟/章"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{missing, plural, one {# chapter has no group yet} other {# chapters have no group yet}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{missing, plural, one {# without a group} other {# without a group}}"
+msgstr ""
+
 #: src/api/upgrades.ts
 msgid "{missingCount, plural, one {adds # chapter you don't have} other {adds # chapters you don't have}}"
 msgstr ""
@@ -1219,6 +1262,10 @@ msgstr "{name}：{ok}/{total} 个成功，首个错误：{firstError}"
 msgid "{name}: {reason}"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{named, plural, one {Named # notice {typed}} other {Named # notices {typed}}}"
+msgstr ""
+
 #: src/components/home/RecentlyAddedRail.tsx
 msgid "{newChapterCount, plural, one {# new} other {# new}}"
 msgstr ""
@@ -1232,6 +1279,14 @@ msgstr "{newChapterCount, plural, other {最近新增的 # 个章节文件}}"
 #, fuzzy
 msgid "{newChapterCount, plural, one {Brings # chapter you do not have} other {Brings # chapters you do not have}}"
 msgstr "{newChapterCount, plural, other {包含你没有的 # 个章节}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{notices, plural, one {# notice} other {# notices}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{noticeTotal, plural, one {# notice} other {# notices}}"
+msgstr ""
 
 #: src/components/series/SeriesHero.tsx
 #: src/components/TagBuckets.tsx
@@ -1445,6 +1500,10 @@ msgstr "已选择 {selectedCount}/{totalCount}"
 msgid "{selectedCount} selected"
 msgstr "已选择 {selectedCount} 个"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{series, plural, one {# series} other {# series}}"
+msgstr ""
+
 #: src/pages/rewind/slides.tsx
 #, fuzzy
 msgid "{seriesAdded, plural, one {series added} other {series added}}"
@@ -1654,6 +1713,10 @@ msgstr "过去 30 天，{topSourceName}提供了 {topSourceRate} 的下载。"
 msgid "{total, plural, one {# chapter listed, none wanted, nothing will download} other {# chapters listed, none wanted, nothing will download}}"
 msgstr "{total, plural, other {已列出 # 个章节，没有想要的内容，不会下载任何内容}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{total, plural, one {# chapter} other {# chapters}}"
+msgstr ""
+
 #: src/pages/ImportPage.tsx
 #, fuzzy
 msgid "{total, plural, one {Imported {ok}/# folder} other {Imported {ok}/# folders}}"
@@ -1673,6 +1736,10 @@ msgstr "{total, plural, other {重新关联 # 个章节}}"
 #, fuzzy
 msgid "{total, plural, one {Search # source} other {Search # sources}}"
 msgstr "{total, plural, other {搜索 # 个来源}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{total, plural, one {Show all # chapter} other {Show all # chapters}}"
+msgstr ""
 
 #: src/pages/discover/AnimeSignalsSection.tsx
 #, fuzzy
@@ -2120,6 +2187,10 @@ msgstr ""
 msgid "A candidate must beat the current file's score by at least this much."
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "A change reaches readers once Maki has searched its chapters again in the background."
+msgstr ""
+
 #: src/components/NotificationsSection.tsx
 #, fuzzy
 msgid "A chapter download failed."
@@ -2205,6 +2276,10 @@ msgstr ""
 
 #: src/pages/ActivityPage.tsx
 msgid "A newer upgrade has replaced this file since"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "A notice appears once Maki finds the same credit page or ad in several chapters, in the background search or when a chapter is opened."
 msgstr ""
 
 #: src/api/queue.ts
@@ -2650,6 +2725,10 @@ msgstr "管理员声明"
 msgid "Administrator"
 msgstr "管理员"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Ads an aggregator site pastes into chapters. They never name a group, so they never give one to chapters."
+msgstr ""
+
 #: src/components/settings/ReadingProfilesSection.tsx
 #, fuzzy
 msgid "Advance to the next chapter at the end"
@@ -2901,6 +2980,10 @@ msgstr "同时匹配归在此项下的所有标签"
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "Also move the files to the recycle bin"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Also read as {alsoReadAs}"
 msgstr ""
 
 #: src/pages/SeriesDetailPage.tsx
@@ -3308,6 +3391,14 @@ msgstr "自动匹配已在运行。"
 msgid "Auto-matching is still running. It'll be free in a moment."
 msgstr "自动匹配仍在运行。很快就会空闲。"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Automatic (hidden)"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Automatic (kept)"
+msgstr ""
+
 #: src/components/ui/language.ts
 #, fuzzy
 msgid "Automatic (match my browser)"
@@ -3352,6 +3443,7 @@ msgid "Avoided"
 msgstr "已避开"
 
 #: src/components/SetupWizard.tsx
+#: src/components/ui/DrillPanel.tsx
 #: src/lib/navHistory.tsx
 #: src/pages/reader/ChapterEnd.tsx
 #: src/pages/reader/ReaderToolbar.tsx
@@ -3624,6 +3716,10 @@ msgstr "两者"
 msgid "Bottom"
 msgstr "底部"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Bottom {percent}% of a page"
+msgstr ""
+
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
 msgid "Boys Love"
@@ -3784,6 +3880,7 @@ msgstr "无法读取此下载"
 #: src/components/RelinkFilesModal.tsx
 #: src/components/series/SeriesProgress.tsx
 #: src/components/SeriesFilesSection.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/components/settings/UpgradeProfilesSection.tsx
 #: src/components/settings/UsersSection.tsx
@@ -4077,6 +4174,10 @@ msgstr ""
 msgid "Change"
 msgstr "更改"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Change group"
+msgstr ""
+
 #: src/pages/discover/ManageSignalsModal.tsx
 #, fuzzy
 msgid "Change how individual titles affect recommendations."
@@ -4287,6 +4388,10 @@ msgstr "章节已自动下载"
 #, fuzzy
 msgid "Chapters downloading right now. Only shows while something is."
 msgstr "正在下载的章节。仅在有下载任务时显示。"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Chapters given the group"
+msgstr ""
 
 #: src/pages/SeriesDetailPage.tsx
 #, fuzzy
@@ -4818,15 +4923,27 @@ msgstr "配置密钥"
 msgid "configured, not connected"
 msgstr "已配置，未连接"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm"
+msgstr ""
+
 #: src/pages/ImportPage.tsx
 #, fuzzy
 msgid "Confirm metadata matches"
 msgstr "确认元数据匹配"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm name"
+msgstr ""
+
 #: src/pages/SetupAccountPage.tsx
 #, fuzzy
 msgid "Confirm password"
 msgstr "确认密码"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm the name before giving it to chapters."
+msgstr ""
 
 #: src/components/settings/AccountSection.tsx
 msgid "Confirm your password to link"
@@ -4836,6 +4953,10 @@ msgstr ""
 #, fuzzy
 msgid "Confirm your password to turn it off"
 msgstr "确认密码以将其关闭"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirmed"
+msgstr ""
 
 #: src/pages/ScrobblePage.tsx
 #, fuzzy
@@ -5215,6 +5336,14 @@ msgstr ""
 msgid "Couldn't load notification connections"
 msgstr "无法加载通知连接"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Couldn't load the release groups"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Couldn't load these notices"
+msgstr ""
+
 #: src/components/home/AnimeResumeRail.tsx
 #: src/components/rails/CustomRailSection.tsx
 #, fuzzy
@@ -5399,6 +5528,10 @@ msgstr "你关注的创作者"
 #, fuzzy
 msgid "Creators you return to"
 msgstr "反复阅读的创作者"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Credit notice"
+msgstr ""
 
 #: src/pages/reader/enhanceMethods.ts
 #, fuzzy
@@ -6066,6 +6199,7 @@ msgstr "不需要特别篇"
 #: src/components/layout/PageLayoutEditor.tsx
 #: src/components/series/SeriesProgress.tsx
 #: src/components/SeriesFilesSection.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/TagBrowserModal.tsx
 #: src/pages/LibraryPage.tsx
 #: src/pages/SeriesDetailPage.tsx
@@ -6583,6 +6717,10 @@ msgstr ""
 msgid "Enlarge and crop"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Enlarge the image"
+msgstr ""
+
 #: src/pages/LoginPage.tsx
 msgid "Enter one of your recovery codes"
 msgstr ""
@@ -6646,6 +6784,10 @@ msgstr "每个章节"
 msgid "Every chapter after"
 msgstr "此后的所有章节"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Every chapter here already has a group."
+msgstr ""
+
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "Every chapter is already on the best file available."
@@ -6697,6 +6839,10 @@ msgstr "所有类型"
 #, fuzzy
 msgid "Every month"
 msgstr "每月"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Every notice"
+msgstr ""
 
 #: src/pages/NotificationsPage.tsx
 #, fuzzy
@@ -7078,6 +7224,10 @@ msgstr ""
 msgid "Files on disk"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Files renamed"
+msgstr ""
+
 #: src/pages/ActivityPage.tsx
 msgid "Files replaced by the automatic upgrader show up here."
 msgstr ""
@@ -7139,6 +7289,10 @@ msgstr "筛选条件（{appliedCount}）"
 msgid "Find a better copy of {pickLabel}"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Find a group"
+msgstr ""
+
 #: src/components/import/ImportMatchFinder.tsx
 msgid "Find a match for {folderName}"
 msgstr ""
@@ -7150,6 +7304,10 @@ msgstr "查找更好的版本"
 
 #: src/components/discover/SourcePreviewPanel.tsx
 msgid "Find chapter 1 on your sources"
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
+msgid "Find credit pages in the background"
 msgstr ""
 
 #: src/components/import/MihonReview.tsx
@@ -7485,6 +7643,10 @@ msgstr ""
 msgid "From {source}. You can keep browsing while it downloads."
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "From chapters"
+msgstr ""
+
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "From its name"
@@ -7619,6 +7781,10 @@ msgstr "用于访问 MangaFire 等受 Cloudflare 保护的来源。未配置时�
 msgid "Girls Love"
 msgstr "百合"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Give {title} to chapters"
+msgstr ""
+
 #: src/components/DiscoverPresets.tsx
 #: src/components/rails/CustomRailEditor.tsx
 #, fuzzy
@@ -7634,6 +7800,10 @@ msgstr "为其他人创建账户，并设置资料库访问权限和阅读历史
 #, fuzzy
 msgid "Give up on a chapter after (minutes)"
 msgstr "在（分钟）后放弃章节"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Given to chapters"
+msgstr ""
 
 #: src/components/settings/ReadingProfilesSection.tsx
 msgid "Glide through vertical navigation's steps instead of jumping."
@@ -7724,8 +7894,24 @@ msgstr "网格视图"
 msgid "Group matches (regex)"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group name"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group name for this notice"
+msgstr ""
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Group with the tier above"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group: {groupName}, from chapters"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group: {groupName}, set by you"
 msgstr ""
 
 #: src/pages/discover/TasteTab.tsx
@@ -7864,11 +8050,16 @@ msgid "Hiatus"
 msgstr "暂停连载"
 
 #: src/components/layout/PageLayoutEditor.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/pages/discover/FeedbackLab.tsx
 #: src/pages/discover/ManageSignalsModal.tsx
 #, fuzzy
 msgid "Hidden"
 msgstr "已隐藏"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Hidden and named"
+msgstr ""
 
 #: src/components/DiscoverPresets.tsx
 #, fuzzy
@@ -7917,6 +8108,10 @@ msgstr ""
 #, fuzzy
 msgid "Hide affected series"
 msgstr "隐藏受影响的作品"
+
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Hide credit pages"
+msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy
@@ -8752,6 +8947,10 @@ msgstr ""
 msgid "Keeps this series out of tracker pushes, and out of stats entirely on Full."
 msgstr "让此系列不出现在跟踪器推送中，完整模式下还会将其完全排除在统计之外。"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Kept"
+msgstr ""
+
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "Kept as linked"
@@ -9081,6 +9280,10 @@ msgstr "留空则发送到所有设备。"
 msgid "Leave empty to use this profile only on series you pin it to."
 msgstr "留空则只在你固定到该配置的系列上使用此配置。"
 
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Leave out credit and recruitment pages that repeat at the start or end of chapters."
+msgstr ""
+
 #: src/components/rails/CustomRailEditor.tsx
 #, fuzzy
 msgid "Leave out series in your library"
@@ -9090,6 +9293,10 @@ msgstr "排除资料库中的作品"
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/pages/reader/ReaderSettingsControls.tsx
 msgid "Left"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Left alone"
 msgstr ""
 
 #: src/components/settings/ReadingProfilesSection.tsx
@@ -9538,6 +9745,10 @@ msgstr ""
 msgid "Make this my rating"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Maki could not read a group name off these. Name each notice below, or mark it as a site ad."
+msgstr ""
+
 #: src/components/QueuePause.tsx
 msgid "Maki stops starting new downloads. Chapters already downloading finish, and nothing is removed from the queue. Torrents already handed to the download client keep downloading."
 msgstr ""
@@ -9884,6 +10095,26 @@ msgstr "中等置信度"
 
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Menu only"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge {from} into"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge into {into}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge into another group"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merged {from} into {into}"
 msgstr ""
 
 #: src/pages/ImportPage.tsx
@@ -10324,6 +10555,14 @@ msgstr "不适用"
 msgid "Name"
 msgstr "名称"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Name a notice to give its group to chapters."
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Name group"
+msgstr ""
+
 #: src/pages/SetupAccountPage.tsx
 #, fuzzy
 msgid "Name your reverse proxy under Trusted proxies, or rate limiting and the audit log will see the proxy instead of the client."
@@ -10623,8 +10862,16 @@ msgstr "尚无更改"
 msgid "No chapter here carries a reading time, so there is no pace to report."
 msgstr "这里没有章节记录阅读时间，因此无法报告阅读速度。"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No chapter in the library carries these any more."
+msgstr ""
+
 #: src/pages/ImportPage.tsx
 msgid "no chapter or volume number in the name"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No chapter that carries it can be read right now."
 msgstr ""
 
 #: src/pages/ImportPage.tsx
@@ -10708,6 +10955,22 @@ msgstr "尚无文件夹"
 #, fuzzy
 msgid "No goals set yet."
 msgstr "尚未设置目标。"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group by that name."
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group name"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No hidden notices yet"
+msgstr ""
 
 #: src/pages/ActivityPage.tsx
 #, fuzzy
@@ -10797,6 +11060,10 @@ msgstr "没有匹配的元数据，请将文件夹重命名为更接近标题的
 #, fuzzy
 msgid "No more chapters"
 msgstr "没有更多章节"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No notices yet"
+msgstr ""
 
 #: src/components/NotificationsSection.tsx
 #, fuzzy
@@ -11128,6 +11395,10 @@ msgstr "未分析"
 #, fuzzy
 msgid "Not available"
 msgstr "不可用"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Not available offline"
+msgstr ""
 
 #: src/components/releases/ReleaseOutlookSummary.tsx
 #, fuzzy
@@ -11544,6 +11815,22 @@ msgstr ""
 #, fuzzy
 msgid "Nothing yet"
 msgstr "暂时没有"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notice"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notice {noticeId}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notices"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notices to list"
+msgstr ""
 
 #: src/components/NotificationsSection.tsx
 #, fuzzy
@@ -12040,6 +12327,10 @@ msgstr ""
 #, fuzzy
 msgid "Other"
 msgstr "其他"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Other groups"
+msgstr ""
 
 #: src/components/discover/DiscoverHero.tsx
 #, fuzzy
@@ -13091,6 +13382,10 @@ msgstr "阅读下一章"
 msgid "Read now"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Read off the image text, which gets the name right about two times in three. Confirm or correct it before giving it to chapters."
+msgstr ""
+
 #: src/pages/stats/sections/HabitsSection.tsx
 #, fuzzy
 msgid "Read slowly over a long span"
@@ -13136,6 +13431,10 @@ msgstr "阅读器缩略图：{thumbnailFilesLabel} 个文件，{thumbnailBytesLa
 #, fuzzy
 msgid "Readers can pick the ticked models. Saving a ticked model that isn't downloaded yet starts its download."
 msgstr "阅读者可以选择已勾选的模型。保存尚未下载的已勾选模型会开始下载。"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Readers get it"
+msgstr ""
 
 #: src/api/hooks.ts
 #, fuzzy
@@ -13239,6 +13538,10 @@ msgstr "读取每个归档的目录，而不是其内容。整个资料库只需
 #, fuzzy
 msgid "Reads every byte and checks it against the archive's own checksums, which is what catches a file that has rotted on disk. A full read of the library: around half an hour per 100 GB on a hard disk. Files are verified as they arrive, so this is for re-checking what is already there."
 msgstr "读取每个字节并与归档自身的校验和进行核对，这样可以发现已在磁盘上损坏的文件。在硬盘上完整读取资料库时，每 100 GB 约需半小时。文件到达时会进行验证，因此此选项用于重新检查已有内容。"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Reads like {likeGroup}"
+msgstr ""
 
 #: src/pages/ScrobblePage.tsx
 #, fuzzy
@@ -13533,6 +13836,11 @@ msgstr "与你的种子相关"
 msgid "Release for next chapter"
 msgstr "松开以阅读下一章"
 
+#: src/components/settings/CreditGroupsModal.tsx
+#: src/pages/SettingsPage.tsx
+msgid "Release groups"
+msgstr ""
+
 #: src/api/upgrades.ts
 msgid "Release name matches (regex)"
 msgstr ""
@@ -13678,6 +13986,10 @@ msgstr "移除目标"
 #, fuzzy
 msgid "Remove mapping"
 msgstr "移除映射"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Remove name"
+msgstr ""
 
 #: src/pages/RequestsPage.tsx
 #, fuzzy
@@ -14441,6 +14753,7 @@ msgstr "示例章节"
 #: src/components/NotificationsSection.tsx
 #: src/components/rails/CustomRailEditor.tsx
 #: src/components/reader/TapZoneEditor.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/components/settings/SaveButton.tsx
 #: src/components/settings/UpgradeProfilesSection.tsx
@@ -14512,6 +14825,10 @@ msgstr "保存筛选条件"
 #, fuzzy
 msgid "Save health settings"
 msgstr "保存健康设置"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Save name"
+msgstr ""
 
 #: src/components/SourceCompareModal.tsx
 #, fuzzy
@@ -15009,6 +15326,10 @@ msgstr ""
 msgid "searched as “{cleanedTitle}”"
 msgstr "已按“{cleanedTitle}”搜索"
 
+#: src/pages/SettingsPage.tsx
+msgid "Searches chapters for repeated credit and recruitment pages ahead of reading. Turn on \"Hide credit pages\" in a reading profile to leave them out."
+msgstr ""
+
 #: src/components/discover/SourcePreviewPanel.tsx
 msgid "Searches each enabled source for this title and links the first chapter on the site, so you can try it before adding it."
 msgstr ""
@@ -15415,6 +15736,10 @@ msgstr "会话有效期（天）"
 #, fuzzy
 msgid "Sessions"
 msgstr "会话"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Set by you."
+msgstr ""
 
 #: src/components/settings/ProgressSection.tsx
 #, fuzzy
@@ -15824,6 +16149,18 @@ msgstr ""
 
 #: src/components/settings/SecuritySection.tsx
 msgid "Single sign-on saved. Restart Fōkurōru to apply it."
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ad"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ads"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ads never give a group to chapters."
 msgstr ""
 
 #: src/pages/HealthPage.tsx
@@ -16400,6 +16737,14 @@ msgstr "成功率"
 msgid "Success and wait cover the last 30 days."
 msgstr "成功数和等待时间统计过去 30 天。"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Suggested"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Suggested name: {suggested}"
+msgstr ""
+
 #: src/api/hooks.ts
 #: src/components/layout/SpiceButton.tsx
 #: src/components/ui/status.tsx
@@ -16565,6 +16910,10 @@ msgstr "要排除的标签"
 msgid "Tags to include"
 msgstr "要包含的标签"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Taken from chapters that already carry this group."
+msgstr ""
+
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Tap the page to see what a tap does."
 msgstr ""
@@ -16723,6 +17072,10 @@ msgstr "压缩包内的页面文件名包含章节编号，这个判断很确定
 msgid "The chapters stay in the list with their read history, and Maki won't download them again unless you ask."
 msgstr "章节会保留在列表中并保留阅读记录，除非你要求，Maki 不会再次下载它们。"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "The credit pages and ads Maki found, grouped by the release group they name."
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 #, fuzzy
 msgid "The current feed URL stops working immediately. Every app using it needs the new one."
@@ -16871,6 +17224,10 @@ msgstr "你关注的创作者和工作室的最新作品。关注某人之前为
 #, fuzzy
 msgid "The next check is due."
 msgstr "下次检查即将到期。"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "The notices of both groups take that name, set by you. Chapters that already carry a group keep it."
+msgstr ""
 
 #: src/pages/discover/TasteTab.tsx
 #, fuzzy
@@ -17575,6 +17932,10 @@ msgstr "你已在运行的工具"
 msgid "Top"
 msgstr "顶部"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Top {percent}% of a page"
+msgstr ""
+
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Top and bottom"
 msgstr ""
@@ -17692,6 +18053,7 @@ msgid "Try a shorter or alternative query."
 msgstr "尝试更短或不同的查询。"
 
 #: src/components/discover/SourcePreviewPanel.tsx
+#: src/components/ui/ListState.tsx
 #: src/pages/DiscoverPage.tsx
 #: src/pages/reader/ContinuousView.tsx
 #: src/pages/reader/DownloadSplash.tsx
@@ -17908,6 +18270,10 @@ msgstr "未匹配"
 #, fuzzy
 msgid "Unmonitored"
 msgstr "未监控"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Unnamed group"
+msgstr ""
 
 #: src/components/layout/SidebarFooter.tsx
 #, fuzzy
@@ -18696,8 +19062,11 @@ msgid "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove w
 msgstr ""
 
 #: src/pages/settings/registry.ts
-#: src/pages/SettingsPage.tsx
 msgid "Watermarks"
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
+msgid "Watermarks and credit pages"
 msgstr ""
 
 #: src/pages/settings/SuwayomiCards.tsx
@@ -18862,6 +19231,10 @@ msgstr ""
 msgid "Where files live, how they are named, and where metadata comes from."
 msgstr "文件存放位置、命名方式和元数据来源。"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Where it appears"
+msgstr ""
+
 #: src/pages/LibraryPage.tsx
 #, fuzzy
 msgid "Where the files on disk came from, which can outlive the link"
@@ -18886,6 +19259,10 @@ msgstr "接下来前往哪里"
 #, fuzzy
 msgid "Where you stop"
 msgstr "停下的位置"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Where your file naming format uses the group, Maki renames these files on disk."
+msgstr ""
 
 #: src/components/SetupWizard.tsx
 msgid "Where your manga is stored, or should be. Fōkurōru creates one folder per series inside it. If you use Kavita, point it at the same place."
@@ -18969,6 +19346,10 @@ msgstr "整个系列"
 #, fuzzy
 msgid "Whole library"
 msgstr "整个资料库"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Whole page"
+msgstr ""
 
 #: src/api/upgrades.ts
 msgid "Whole series"

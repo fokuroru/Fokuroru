@@ -740,6 +740,9 @@ public static class SettingKeys
     /// Instance: JSON map from a library series' MangaBaka id to every direct relation id already
     /// seen for it (<c>RelatedWorkWatchService</c>). Unset means the check has never run.
     /// </summary>
+    /// <summary>Instance: whether the background credit page scan runs. Unset means on.</summary>
+    public const string CreditScanEnabled = "library.credits.scan";
+
     public const string DiscoverRelatedSeen = "discover.related.seen";
 
     // Scrobbling (Kavita reading progress → AniList / MyAnimeList / MangaBaka)

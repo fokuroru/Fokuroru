@@ -96,6 +96,11 @@ public class MakiDbContext(DbContextOptions<MakiDbContext> options, DataScope? s
     public DbSet<PageConversionRule> PageConversionRules => Set<PageConversionRule>();
     public DbSet<PageConversionHistory> PageConversionHistory => Set<PageConversionHistory>();
     public DbSet<TorrentProposal> TorrentProposals => Set<TorrentProposal>();
+    public DbSet<ChapterCredits> ChapterCredits => Set<ChapterCredits>();
+    public DbSet<CreditBankEntry> CreditBank => Set<CreditBankEntry>();
+    public DbSet<CreditNotice> CreditNotices => Set<CreditNotice>();
+    public DbSet<CreditNoticeRead> CreditNoticeReads => Set<CreditNoticeRead>();
+    public DbSet<ChapterCreditNotice> ChapterCreditNotices => Set<ChapterCreditNotice>();
     public DbSet<WatermarkStamp> WatermarkStamps => Set<WatermarkStamp>();
     public DbSet<WatermarkScan> WatermarkScans => Set<WatermarkScan>();
     public DbSet<WatermarkLearning> WatermarkLearnings => Set<WatermarkLearning>();
@@ -610,6 +615,50 @@ public class MakiDbContext(DbContextOptions<MakiDbContext> options, DataScope? s
                 UserRootFolders.Any(g => g.UserId == _scope.UserId && g.RootFolderId == r.RootFolderId));
             e.HasIndex(r => r.DeletedAtUtc);
             e.HasIndex(r => r.SeriesId);
+        });
+
+        modelBuilder.Entity<ChapterCredits>(e =>
+        {
+            e.HasKey(c => c.ChapterId);
+            e.HasQueryFilter(c => _scope.Unrestricted || Series.Any(s => s.Id == c.SeriesId));
+            e.HasIndex(c => c.SeriesId);
+            e.Property(c => c.EdgeKey).HasMaxLength(32);
+            e.Property(c => c.ReferencesKey).HasMaxLength(32);
+            e.HasOne<Chapter>().WithOne().HasForeignKey<ChapterCredits>(c => c.ChapterId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Series>().WithMany().HasForeignKey(c => c.SeriesId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CreditBankEntry>(e =>
+        {
+            e.ToTable("CreditBank");
+            // The search reads it whole with filters off; never served to a reader as rows.
+            e.HasQueryFilter(b => _scope.Unrestricted || Series.Any(s => s.Id == b.SeriesId));
+            e.HasOne<Series>().WithMany().HasForeignKey(b => b.SeriesId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Chapter>().WithMany().HasForeignKey(b => b.SourceChapterId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<CreditNotice>(e =>
+        {
+            e.Property(n => n.GroupName).HasMaxLength(CreditNotice.MaxNameLength);
+            e.Property(n => n.SuggestedName).HasMaxLength(CreditNotice.MaxNameLength);
+            e.Property(n => n.Invite).HasMaxLength(32);
+        });
+
+        modelBuilder.Entity<CreditNoticeRead>(e =>
+        {
+            e.HasIndex(r => new { r.Crc, r.Length, r.Share, r.Bottom }).IsUnique();
+            e.HasIndex(r => r.NoticeId);
+            e.HasOne<CreditNotice>().WithMany().HasForeignKey(r => r.NoticeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ChapterCreditNotice>(e =>
+        {
+            e.HasQueryFilter(c => _scope.Unrestricted || Series.Any(s => s.Id == c.SeriesId));
+            e.HasIndex(c => c.ChapterId);
+            e.HasIndex(c => c.NoticeId);
+            e.HasOne<Chapter>().WithMany().HasForeignKey(c => c.ChapterId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Series>().WithMany().HasForeignKey(c => c.SeriesId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CreditNotice>().WithMany().HasForeignKey(c => c.NoticeId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<WatermarkStamp>(e =>

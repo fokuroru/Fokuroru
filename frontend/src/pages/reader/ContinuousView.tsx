@@ -109,6 +109,7 @@ interface StripPageProps {
   fit: ReaderFit
   scale: number
   tone: string | undefined
+  omit: boolean
   eager: boolean
   /** Set only for pages in the eager window while Enhance is on. */
   enhance: PageEnhance | null
@@ -131,6 +132,7 @@ const StripPage = memo(function StripPage({
   fit,
   scale,
   tone,
+  omit,
   eager,
   enhance,
   server,
@@ -175,7 +177,7 @@ const StripPage = memo(function StripPage({
         style={{
           ...pageSizeStyle(fit === 'screen' ? 'width' : fit, scale),
           ...(tone ? { filter: tone } : undefined),
-          ...(failed ? { display: 'none' } : undefined),
+          ...(failed || omit ? { display: 'none' } : undefined),
           ...(enhance && covered ? { visibility: 'hidden' } : undefined),
         }}
         // A window around the current page rather than the whole prefix: resuming at page 300
@@ -232,6 +234,7 @@ const StripPage = memo(function StripPage({
  */
 export default function ContinuousView({
   urls,
+  hidden,
   page,
   onPageChange,
   seekVersion,
@@ -253,6 +256,8 @@ export default function ContinuousView({
   adaptiveScroll = false,
 }: {
   urls: string[]
+  /** Pages left out of the strip (credit pages); indexes are unchanged. */
+  hidden?: ReadonlySet<number>
   page: number
   onPageChange: (page: number) => void
   /** Bumped by the parent on every *explicit* navigation (resume, toolbar scrub, page-strip
@@ -671,6 +676,7 @@ export default function ContinuousView({
             fit={fit}
             scale={scale}
             tone={tone}
+            omit={hidden?.has(index) ?? false}
             eager={isEager(index)}
             enhance={pageEnhance && inRange.has(index) ? pageEnhance : null}
             server={pageEnhance && inRange.has(index) ? server : null}

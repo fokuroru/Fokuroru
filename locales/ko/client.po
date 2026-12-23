@@ -94,7 +94,9 @@ msgid "{0, plural, one {# chapter selected} other {# chapters selected}}"
 msgstr "{0, plural, other {#개 챕터 선택됨}}"
 
 #. placeholder {0}: chapterIds.length
+#. placeholder {0}: g.chapters
 #: src/components/LinkFileToChaptersModal.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #, fuzzy
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, other {#개 챕터}}"
@@ -220,6 +222,11 @@ msgstr ""
 #, fuzzy
 msgid "{0, plural, one {# title} other {# titles}}"
 msgstr "{0, plural, other {제목 #개}}"
+
+#. placeholder {0}: group.unconfirmed
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{0, plural, one {# to confirm} other {# to confirm}}"
+msgstr ""
 
 #. placeholder {0}: selected.length
 #: src/components/SourceMappingsSection.tsx
@@ -611,6 +618,14 @@ msgstr "{chapterCount, plural, other {챕터 #개}}"
 msgid "{chapterMinChip}–{chapterMaxChip} ch"
 msgstr "{chapterMinChip}–{chapterMaxChip} 챕터"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{chapters, plural, one {# chapter in {series} series} other {# chapters in {series} series}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{chapters, plural, one {# chapter} other {# chapters}}"
+msgstr ""
+
 #: src/pages/SeriesDetailPage.tsx
 msgid "{chaptersChecked, plural, one {Upgrade scan finished: no better copy for the # chapter checked} other {Upgrade scan finished: no better copies for the # chapters checked}}"
 msgstr ""
@@ -664,6 +679,10 @@ msgstr "{completeVolumes, plural, other {이미 완성된 권 #개}}"
 msgid "{conditionCount, plural, one {# condition} other {# conditions}}"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{conflicts, plural, one {# file carries notices that name different groups, so it was left without one.} other {# files carry notices that name different groups, so they were left without one.}}"
+msgstr ""
+
 #: src/pages/ScrobblePage.tsx
 #, fuzzy
 msgid "{connected} connected"
@@ -678,6 +697,10 @@ msgstr "{connectedCount, plural, other {#개 연결됨}}"
 #, fuzzy
 msgid "{count, plural, one {# ch} other {# ch}}"
 msgstr "{count, plural, other {#개 챕터}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{count, plural, one {# chapter carries these notices and has no group yet. It gets {title}.} other {# chapters carry these notices and have no group yet. They get {title}.}}"
+msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy
@@ -704,6 +727,10 @@ msgstr "{count, plural, other {읽지 않음 #개}}"
 msgid "{count, plural, one {Delete # archive?} other {Delete # archives?}}"
 msgstr "{count, plural, other {보관 파일 #개를 삭제할까요?}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{count, plural, one {Give to # chapter} other {Give to # chapters}}"
+msgstr ""
+
 #: src/components/discover/RecommendationFeedbackMenu.tsx
 #, fuzzy
 msgid "{count, plural, one {Hidden # title} other {Hidden # titles}}"
@@ -725,6 +752,10 @@ msgstr "{count, plural, other {영향을 받는 #개 시리즈 표시}}"
 
 #: src/components/import/MihonSummary.tsx
 msgid "{created, plural, one {# series added} other {# series added}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{currentMissing, plural, =0 {Give to chapters} one {Give to # chapter} other {Give to # chapters}}"
 msgstr ""
 
 #: src/pages/stats/ActivityFeed.tsx
@@ -894,6 +925,10 @@ msgstr ""
 #, fuzzy
 msgid "{granted, plural, one {# granted} other {# granted}}"
 msgstr "{granted, plural, other {#개 허용됨}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{groupCount, plural, one {# group} other {# groups}}"
+msgstr ""
 
 #: src/components/ui/CoverCard.tsx
 msgid "{have} of {totalLabel}"
@@ -1136,6 +1171,14 @@ msgstr "{minutes, plural, other {약 #분 남음}}"
 msgid "{minutesPerChapter} min / ch"
 msgstr "챕터당 {minutesPerChapter}분"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{missing, plural, one {# chapter has no group yet} other {# chapters have no group yet}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{missing, plural, one {# without a group} other {# without a group}}"
+msgstr ""
+
 #: src/api/upgrades.ts
 msgid "{missingCount, plural, one {adds # chapter you don't have} other {adds # chapters you don't have}}"
 msgstr ""
@@ -1219,6 +1262,10 @@ msgstr "{name}: {ok}/{total} 성공, 첫 오류: {firstError}"
 msgid "{name}: {reason}"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{named, plural, one {Named # notice {typed}} other {Named # notices {typed}}}"
+msgstr ""
+
 #: src/components/home/RecentlyAddedRail.tsx
 msgid "{newChapterCount, plural, one {# new} other {# new}}"
 msgstr ""
@@ -1232,6 +1279,14 @@ msgstr "{newChapterCount, plural, other {최근 챕터 파일 #개}}"
 #, fuzzy
 msgid "{newChapterCount, plural, one {Brings # chapter you do not have} other {Brings # chapters you do not have}}"
 msgstr "{newChapterCount, plural, other {내게 없는 챕터 #개 추가}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{notices, plural, one {# notice} other {# notices}}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{noticeTotal, plural, one {# notice} other {# notices}}"
+msgstr ""
 
 #: src/components/series/SeriesHero.tsx
 #: src/components/TagBuckets.tsx
@@ -1445,6 +1500,10 @@ msgstr "{selectedCount} / {totalCount}개 선택됨"
 msgid "{selectedCount} selected"
 msgstr "{selectedCount}개 선택됨"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{series, plural, one {# series} other {# series}}"
+msgstr ""
+
 #: src/pages/rewind/slides.tsx
 #, fuzzy
 msgid "{seriesAdded, plural, one {series added} other {series added}}"
@@ -1654,6 +1713,10 @@ msgstr "지난 30일 동안 {topSourceName}이(가) 다운로드의 {topSourceRa
 msgid "{total, plural, one {# chapter listed, none wanted, nothing will download} other {# chapters listed, none wanted, nothing will download}}"
 msgstr "{total, plural, other {챕터 #개가 목록에 있으며 원하는 항목이 없으므로 다운로드되지 않음}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{total, plural, one {# chapter} other {# chapters}}"
+msgstr ""
+
 #: src/pages/ImportPage.tsx
 #, fuzzy
 msgid "{total, plural, one {Imported {ok}/# folder} other {Imported {ok}/# folders}}"
@@ -1673,6 +1736,10 @@ msgstr "{total, plural, other {챕터 #개 다시 연결}}"
 #, fuzzy
 msgid "{total, plural, one {Search # source} other {Search # sources}}"
 msgstr "{total, plural, other {소스 #개 검색}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{total, plural, one {Show all # chapter} other {Show all # chapters}}"
+msgstr ""
 
 #: src/pages/discover/AnimeSignalsSection.tsx
 #, fuzzy
@@ -2120,6 +2187,10 @@ msgstr ""
 msgid "A candidate must beat the current file's score by at least this much."
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "A change reaches readers once Maki has searched its chapters again in the background."
+msgstr ""
+
 #: src/components/NotificationsSection.tsx
 #, fuzzy
 msgid "A chapter download failed."
@@ -2205,6 +2276,10 @@ msgstr ""
 
 #: src/pages/ActivityPage.tsx
 msgid "A newer upgrade has replaced this file since"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "A notice appears once Maki finds the same credit page or ad in several chapters, in the background search or when a chapter is opened."
 msgstr ""
 
 #: src/api/queue.ts
@@ -2650,6 +2725,10 @@ msgstr "관리자 클레임"
 msgid "Administrator"
 msgstr "관리자"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Ads an aggregator site pastes into chapters. They never name a group, so they never give one to chapters."
+msgstr ""
+
 #: src/components/settings/ReadingProfilesSection.tsx
 #, fuzzy
 msgid "Advance to the next chapter at the end"
@@ -2901,6 +2980,10 @@ msgstr "이 태그에 속한 태그도 모두 일치시킵니다"
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "Also move the files to the recycle bin"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Also read as {alsoReadAs}"
 msgstr ""
 
 #: src/pages/SeriesDetailPage.tsx
@@ -3308,6 +3391,14 @@ msgstr "자동 일치가 이미 실행 중입니다."
 msgid "Auto-matching is still running. It'll be free in a moment."
 msgstr "자동 일치가 아직 실행 중입니다. 곧 사용할 수 있습니다."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Automatic (hidden)"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Automatic (kept)"
+msgstr ""
+
 #: src/components/ui/language.ts
 #, fuzzy
 msgid "Automatic (match my browser)"
@@ -3352,6 +3443,7 @@ msgid "Avoided"
 msgstr "회피됨"
 
 #: src/components/SetupWizard.tsx
+#: src/components/ui/DrillPanel.tsx
 #: src/lib/navHistory.tsx
 #: src/pages/reader/ChapterEnd.tsx
 #: src/pages/reader/ReaderToolbar.tsx
@@ -3624,6 +3716,10 @@ msgstr "둘 다"
 msgid "Bottom"
 msgstr "아래"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Bottom {percent}% of a page"
+msgstr ""
+
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
 msgid "Boys Love"
@@ -3784,6 +3880,7 @@ msgstr "이 다운로드를 읽을 수 없음"
 #: src/components/RelinkFilesModal.tsx
 #: src/components/series/SeriesProgress.tsx
 #: src/components/SeriesFilesSection.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/components/settings/UpgradeProfilesSection.tsx
 #: src/components/settings/UsersSection.tsx
@@ -4077,6 +4174,10 @@ msgstr ""
 msgid "Change"
 msgstr "변경"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Change group"
+msgstr ""
+
 #: src/pages/discover/ManageSignalsModal.tsx
 #, fuzzy
 msgid "Change how individual titles affect recommendations."
@@ -4287,6 +4388,10 @@ msgstr "자동으로 다운로드한 챕터"
 #, fuzzy
 msgid "Chapters downloading right now. Only shows while something is."
 msgstr "현재 다운로드 중인 챕터입니다. 다운로드가 진행 중일 때만 표시됩니다."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Chapters given the group"
+msgstr ""
 
 #: src/pages/SeriesDetailPage.tsx
 #, fuzzy
@@ -4818,15 +4923,27 @@ msgstr "설정 키"
 msgid "configured, not connected"
 msgstr "설정됨, 연결되지 않음"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm"
+msgstr ""
+
 #: src/pages/ImportPage.tsx
 #, fuzzy
 msgid "Confirm metadata matches"
 msgstr "메타데이터 일치 확인"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm name"
+msgstr ""
+
 #: src/pages/SetupAccountPage.tsx
 #, fuzzy
 msgid "Confirm password"
 msgstr "비밀번호 확인"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm the name before giving it to chapters."
+msgstr ""
 
 #: src/components/settings/AccountSection.tsx
 msgid "Confirm your password to link"
@@ -4836,6 +4953,10 @@ msgstr ""
 #, fuzzy
 msgid "Confirm your password to turn it off"
 msgstr "끄려면 비밀번호를 확인하세요"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirmed"
+msgstr ""
 
 #: src/pages/ScrobblePage.tsx
 #, fuzzy
@@ -5215,6 +5336,14 @@ msgstr ""
 msgid "Couldn't load notification connections"
 msgstr "알림 연결을 불러오지 못했습니다"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Couldn't load the release groups"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Couldn't load these notices"
+msgstr ""
+
 #: src/components/home/AnimeResumeRail.tsx
 #: src/components/rails/CustomRailSection.tsx
 #, fuzzy
@@ -5399,6 +5528,10 @@ msgstr "팔로우 중인 창작자"
 #, fuzzy
 msgid "Creators you return to"
 msgstr "다시 찾는 작가"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Credit notice"
+msgstr ""
 
 #: src/pages/reader/enhanceMethods.ts
 #, fuzzy
@@ -6066,6 +6199,7 @@ msgstr "특별편 제외"
 #: src/components/layout/PageLayoutEditor.tsx
 #: src/components/series/SeriesProgress.tsx
 #: src/components/SeriesFilesSection.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/TagBrowserModal.tsx
 #: src/pages/LibraryPage.tsx
 #: src/pages/SeriesDetailPage.tsx
@@ -6583,6 +6717,10 @@ msgstr ""
 msgid "Enlarge and crop"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Enlarge the image"
+msgstr ""
+
 #: src/pages/LoginPage.tsx
 msgid "Enter one of your recovery codes"
 msgstr ""
@@ -6646,6 +6784,10 @@ msgstr "모든 챕터"
 msgid "Every chapter after"
 msgstr "각 챕터"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Every chapter here already has a group."
+msgstr ""
+
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "Every chapter is already on the best file available."
@@ -6697,6 +6839,10 @@ msgstr "모든 장르"
 #, fuzzy
 msgid "Every month"
 msgstr "매월"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Every notice"
+msgstr ""
 
 #: src/pages/NotificationsPage.tsx
 #, fuzzy
@@ -7078,6 +7224,10 @@ msgstr ""
 msgid "Files on disk"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Files renamed"
+msgstr ""
+
 #: src/pages/ActivityPage.tsx
 msgid "Files replaced by the automatic upgrader show up here."
 msgstr ""
@@ -7139,6 +7289,10 @@ msgstr "필터 ({appliedCount})"
 msgid "Find a better copy of {pickLabel}"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Find a group"
+msgstr ""
+
 #: src/components/import/ImportMatchFinder.tsx
 msgid "Find a match for {folderName}"
 msgstr ""
@@ -7150,6 +7304,10 @@ msgstr "더 나은 파일 찾기"
 
 #: src/components/discover/SourcePreviewPanel.tsx
 msgid "Find chapter 1 on your sources"
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
+msgid "Find credit pages in the background"
 msgstr ""
 
 #: src/components/import/MihonReview.tsx
@@ -7485,6 +7643,10 @@ msgstr ""
 msgid "From {source}. You can keep browsing while it downloads."
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "From chapters"
+msgstr ""
+
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "From its name"
@@ -7619,6 +7781,10 @@ msgstr "MangaFire 같은 소스의 Cloudflare 확인을 통과합니다. 이 기
 msgid "Girls Love"
 msgstr "백합"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Give {title} to chapters"
+msgstr ""
+
 #: src/components/DiscoverPresets.tsx
 #: src/components/rails/CustomRailEditor.tsx
 #, fuzzy
@@ -7634,6 +7800,10 @@ msgstr "다른 사람에게 각자의 계정, 라이브러리 접근 권한, 읽
 #, fuzzy
 msgid "Give up on a chapter after (minutes)"
 msgstr "챕터 포기 시간(분)"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Given to chapters"
+msgstr ""
 
 #: src/components/settings/ReadingProfilesSection.tsx
 msgid "Glide through vertical navigation's steps instead of jumping."
@@ -7724,8 +7894,24 @@ msgstr "그리드 보기"
 msgid "Group matches (regex)"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group name"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group name for this notice"
+msgstr ""
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Group with the tier above"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group: {groupName}, from chapters"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group: {groupName}, set by you"
 msgstr ""
 
 #: src/pages/discover/TasteTab.tsx
@@ -7864,11 +8050,16 @@ msgid "Hiatus"
 msgstr "휴재"
 
 #: src/components/layout/PageLayoutEditor.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/pages/discover/FeedbackLab.tsx
 #: src/pages/discover/ManageSignalsModal.tsx
 #, fuzzy
 msgid "Hidden"
 msgstr "숨김"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Hidden and named"
+msgstr ""
 
 #: src/components/DiscoverPresets.tsx
 #, fuzzy
@@ -7917,6 +8108,10 @@ msgstr ""
 #, fuzzy
 msgid "Hide affected series"
 msgstr "영향을 받는 시리즈 숨기기"
+
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Hide credit pages"
+msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy
@@ -8752,6 +8947,10 @@ msgstr ""
 msgid "Keeps this series out of tracker pushes, and out of stats entirely on Full."
 msgstr "이 시리즈를 트래커 전송에서 제외하며, 전체에서는 통계에서도 완전히 제외합니다."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Kept"
+msgstr ""
+
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "Kept as linked"
@@ -9081,6 +9280,10 @@ msgstr "모든 기기에 전송하려면 비워 두세요."
 msgid "Leave empty to use this profile only on series you pin it to."
 msgstr "비워 두면 고정한 시리즈에만 이 프로필을 사용합니다."
 
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Leave out credit and recruitment pages that repeat at the start or end of chapters."
+msgstr ""
+
 #: src/components/rails/CustomRailEditor.tsx
 #, fuzzy
 msgid "Leave out series in your library"
@@ -9090,6 +9293,10 @@ msgstr "라이브러리에 있는 시리즈 제외"
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/pages/reader/ReaderSettingsControls.tsx
 msgid "Left"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Left alone"
 msgstr ""
 
 #: src/components/settings/ReadingProfilesSection.tsx
@@ -9538,6 +9745,10 @@ msgstr ""
 msgid "Make this my rating"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Maki could not read a group name off these. Name each notice below, or mark it as a site ad."
+msgstr ""
+
 #: src/components/QueuePause.tsx
 msgid "Maki stops starting new downloads. Chapters already downloading finish, and nothing is removed from the queue. Torrents already handed to the download client keep downloading."
 msgstr ""
@@ -9884,6 +10095,26 @@ msgstr "보통 신뢰도"
 
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Menu only"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge {from} into"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge into {into}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge into another group"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merged {from} into {into}"
 msgstr ""
 
 #: src/pages/ImportPage.tsx
@@ -10324,6 +10555,14 @@ msgstr "해당 없음"
 msgid "Name"
 msgstr "이름"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Name a notice to give its group to chapters."
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Name group"
+msgstr ""
+
 #: src/pages/SetupAccountPage.tsx
 #, fuzzy
 msgid "Name your reverse proxy under Trusted proxies, or rate limiting and the audit log will see the proxy instead of the client."
@@ -10623,8 +10862,16 @@ msgstr "아직 변경 사항이 없습니다"
 msgid "No chapter here carries a reading time, so there is no pace to report."
 msgstr "이 챕터에는 읽기 시간이 기록된 것이 없으므로 속도를 표시할 수 없습니다."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No chapter in the library carries these any more."
+msgstr ""
+
 #: src/pages/ImportPage.tsx
 msgid "no chapter or volume number in the name"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No chapter that carries it can be read right now."
 msgstr ""
 
 #: src/pages/ImportPage.tsx
@@ -10708,6 +10955,22 @@ msgstr "폴더가 아직 없습니다"
 #, fuzzy
 msgid "No goals set yet."
 msgstr "아직 설정한 목표가 없습니다."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group by that name."
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group name"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No hidden notices yet"
+msgstr ""
 
 #: src/pages/ActivityPage.tsx
 #, fuzzy
@@ -10797,6 +11060,10 @@ msgstr "메타데이터 일치 항목이 없습니다. 폴더 이름을 제목�
 #, fuzzy
 msgid "No more chapters"
 msgstr "더 이상 챕터 없음"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No notices yet"
+msgstr ""
 
 #: src/components/NotificationsSection.tsx
 #, fuzzy
@@ -11128,6 +11395,10 @@ msgstr "분석되지 않음"
 #, fuzzy
 msgid "Not available"
 msgstr "사용할 수 없음"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Not available offline"
+msgstr ""
 
 #: src/components/releases/ReleaseOutlookSummary.tsx
 #, fuzzy
@@ -11544,6 +11815,22 @@ msgstr ""
 #, fuzzy
 msgid "Nothing yet"
 msgstr "아직 아무것도 없습니다"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notice"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notice {noticeId}"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notices"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notices to list"
+msgstr ""
 
 #: src/components/NotificationsSection.tsx
 #, fuzzy
@@ -12040,6 +12327,10 @@ msgstr ""
 #, fuzzy
 msgid "Other"
 msgstr "기타"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Other groups"
+msgstr ""
 
 #: src/components/discover/DiscoverHero.tsx
 #, fuzzy
@@ -13091,6 +13382,10 @@ msgstr "다음 챕터 읽기"
 msgid "Read now"
 msgstr ""
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Read off the image text, which gets the name right about two times in three. Confirm or correct it before giving it to chapters."
+msgstr ""
+
 #: src/pages/stats/sections/HabitsSection.tsx
 #, fuzzy
 msgid "Read slowly over a long span"
@@ -13136,6 +13431,10 @@ msgstr "리더 썸네일: {thumbnailFilesLabel}개 파일, {thumbnailBytesLabel}
 #, fuzzy
 msgid "Readers can pick the ticked models. Saving a ticked model that isn't downloaded yet starts its download."
 msgstr "체크한 모델을 리더가 고를 수 있습니다. 아직 다운로드하지 않은 체크된 모델을 저장하면 다운로드가 시작됩니다."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Readers get it"
+msgstr ""
 
 #: src/api/hooks.ts
 #, fuzzy
@@ -13239,6 +13538,10 @@ msgstr "각 보관 파일의 목차를 읽으며 내용은 읽지 않습니다. 
 #, fuzzy
 msgid "Reads every byte and checks it against the archive's own checksums, which is what catches a file that has rotted on disk. A full read of the library: around half an hour per 100 GB on a hard disk. Files are verified as they arrive, so this is for re-checking what is already there."
 msgstr "모든 바이트를 읽고 보관 파일 자체 체크섬과 비교하여 디스크에서 손상된 파일을 찾아냅니다. 라이브러리 전체를 읽는 작업은 하드 디스크에서 100GB당 약 30분이 걸립니다. 파일은 도착할 때 검증되므로 이미 있는 파일을 다시 확인할 때 사용합니다."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Reads like {likeGroup}"
+msgstr ""
 
 #: src/pages/ScrobblePage.tsx
 #, fuzzy
@@ -13533,6 +13836,11 @@ msgstr "내 시드와 관련됨"
 msgid "Release for next chapter"
 msgstr "다음 챕터 놓기"
 
+#: src/components/settings/CreditGroupsModal.tsx
+#: src/pages/SettingsPage.tsx
+msgid "Release groups"
+msgstr ""
+
 #: src/api/upgrades.ts
 msgid "Release name matches (regex)"
 msgstr ""
@@ -13678,6 +13986,10 @@ msgstr "목표 제거"
 #, fuzzy
 msgid "Remove mapping"
 msgstr "매핑 제거"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Remove name"
+msgstr ""
 
 #: src/pages/RequestsPage.tsx
 #, fuzzy
@@ -14441,6 +14753,7 @@ msgstr "샘플 챕터"
 #: src/components/NotificationsSection.tsx
 #: src/components/rails/CustomRailEditor.tsx
 #: src/components/reader/TapZoneEditor.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/components/settings/SaveButton.tsx
 #: src/components/settings/UpgradeProfilesSection.tsx
@@ -14512,6 +14825,10 @@ msgstr "필터 저장"
 #, fuzzy
 msgid "Save health settings"
 msgstr "상태 설정 저장"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Save name"
+msgstr ""
 
 #: src/components/SourceCompareModal.tsx
 #, fuzzy
@@ -15009,6 +15326,10 @@ msgstr ""
 msgid "searched as “{cleanedTitle}”"
 msgstr "“{cleanedTitle}”(으)로 검색함"
 
+#: src/pages/SettingsPage.tsx
+msgid "Searches chapters for repeated credit and recruitment pages ahead of reading. Turn on \"Hide credit pages\" in a reading profile to leave them out."
+msgstr ""
+
 #: src/components/discover/SourcePreviewPanel.tsx
 msgid "Searches each enabled source for this title and links the first chapter on the site, so you can try it before adding it."
 msgstr ""
@@ -15415,6 +15736,10 @@ msgstr "세션 수명(일)"
 #, fuzzy
 msgid "Sessions"
 msgstr "세션"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Set by you."
+msgstr ""
 
 #: src/components/settings/ProgressSection.tsx
 #, fuzzy
@@ -15824,6 +16149,18 @@ msgstr ""
 
 #: src/components/settings/SecuritySection.tsx
 msgid "Single sign-on saved. Restart Fōkurōru to apply it."
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ad"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ads"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ads never give a group to chapters."
 msgstr ""
 
 #: src/pages/HealthPage.tsx
@@ -16400,6 +16737,14 @@ msgstr "성공"
 msgid "Success and wait cover the last 30 days."
 msgstr "성공과 대기 시간은 지난 30일을 기준으로 합니다."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Suggested"
+msgstr ""
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Suggested name: {suggested}"
+msgstr ""
+
 #: src/api/hooks.ts
 #: src/components/layout/SpiceButton.tsx
 #: src/components/ui/status.tsx
@@ -16565,6 +16910,10 @@ msgstr "제외할 태그"
 msgid "Tags to include"
 msgstr "포함할 태그"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Taken from chapters that already carry this group."
+msgstr ""
+
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Tap the page to see what a tap does."
 msgstr ""
@@ -16723,6 +17072,10 @@ msgstr "압축 파일 안의 페이지 파일명에서 챕터 번호를 확인�
 msgid "The chapters stay in the list with their read history, and Maki won't download them again unless you ask."
 msgstr "챕터는 읽기 기록과 함께 목록에 남고, 요청하지 않으면 Maki가 다시 다운로드하지 않습니다."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "The credit pages and ads Maki found, grouped by the release group they name."
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 #, fuzzy
 msgid "The current feed URL stops working immediately. Every app using it needs the new one."
@@ -16871,6 +17224,10 @@ msgstr "팔로우 중인 창작자와 스튜디오의 최신 작품입니다. �
 #, fuzzy
 msgid "The next check is due."
 msgstr "다음 확인 시점이 되었습니다."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "The notices of both groups take that name, set by you. Chapters that already carry a group keep it."
+msgstr ""
 
 #: src/pages/discover/TasteTab.tsx
 #, fuzzy
@@ -17575,6 +17932,10 @@ msgstr "이미 사용 중인 도구"
 msgid "Top"
 msgstr "위"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Top {percent}% of a page"
+msgstr ""
+
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Top and bottom"
 msgstr ""
@@ -17692,6 +18053,7 @@ msgid "Try a shorter or alternative query."
 msgstr "더 짧거나 다른 검색어를 사용해 보세요."
 
 #: src/components/discover/SourcePreviewPanel.tsx
+#: src/components/ui/ListState.tsx
 #: src/pages/DiscoverPage.tsx
 #: src/pages/reader/ContinuousView.tsx
 #: src/pages/reader/DownloadSplash.tsx
@@ -17908,6 +18270,10 @@ msgstr "일치하지 않음"
 #, fuzzy
 msgid "Unmonitored"
 msgstr "모니터링하지 않음"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Unnamed group"
+msgstr ""
 
 #: src/components/layout/SidebarFooter.tsx
 #, fuzzy
@@ -18696,8 +19062,11 @@ msgid "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove w
 msgstr ""
 
 #: src/pages/settings/registry.ts
-#: src/pages/SettingsPage.tsx
 msgid "Watermarks"
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
+msgid "Watermarks and credit pages"
 msgstr ""
 
 #: src/pages/settings/SuwayomiCards.tsx
@@ -18862,6 +19231,10 @@ msgstr ""
 msgid "Where files live, how they are named, and where metadata comes from."
 msgstr "파일 위치, 이름 지정 방식 및 메타데이터 출처"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Where it appears"
+msgstr ""
+
 #: src/pages/LibraryPage.tsx
 #, fuzzy
 msgid "Where the files on disk came from, which can outlive the link"
@@ -18886,6 +19259,10 @@ msgstr "다음 단계"
 #, fuzzy
 msgid "Where you stop"
 msgstr "읽기를 멈춘 지점"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Where your file naming format uses the group, Maki renames these files on disk."
+msgstr ""
 
 #: src/components/SetupWizard.tsx
 msgid "Where your manga is stored, or should be. Fōkurōru creates one folder per series inside it. If you use Kavita, point it at the same place."
@@ -18969,6 +19346,10 @@ msgstr "프랜차이즈 전체"
 #, fuzzy
 msgid "Whole library"
 msgstr "전체 라이브러리"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Whole page"
+msgstr ""
 
 #: src/api/upgrades.ts
 msgid "Whole series"

@@ -29,7 +29,9 @@ public class ReaderService(
         long ArchiveSize,
         IReadOnlyList<string> Pages,
         int StartPage,
-        int PageCount);
+        int PageCount,
+        string? EdgeKey = null,
+        IReadOnlyList<PageEntry>? Entries = null);
 
     /// <summary>
     /// Resolves the chapter's pages. Returns null when the chapter is unknown, has no file, or
@@ -42,6 +44,108 @@ public class ReaderService(
     /// queries, which multiplied straight through by the page count.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// What the credit page search's answer for a slice is keyed on: the page count and the checksum and
+    /// size of every page an edge strip can take (<see cref="Maki.Core.Images.CreditDetector.EdgePages"/>
+    /// from each end), as the zip directory records them. Unlike <see cref="ChapterSlice.ArchiveVersion"/>
+    /// it survives a ComicInfo rewrite, which copies every page unchanged. Null for a PDF.
+    /// </summary>
+    internal static string? EdgeKeyOf(ReaderArchiveCache.ArchiveInfo info, int start, int count)
+    {
+        if (info.Entries is not { } entries || count <= 0 || start < 0 || start + count > entries.Count)
+        {
+            return null;
+        }
+
+        var edge = Math.Min(Maki.Core.Images.CreditDetector.EdgePages, count);
+        var text = new System.Text.StringBuilder().Append(count);
+        foreach (var index in Enumerable.Range(0, edge).Concat(Enumerable.Range(count - edge, edge)).Distinct())
+        {
+            var entry = entries[start + index];
+            text.Append('|').Append(entry.Crc.ToString("x8")).Append(':').Append(entry.Length);
+        }
+
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text.ToString()));
+        return Convert.ToHexStringLower(hash.AsSpan(0, 10));
+    }
+
+    private const int NearbyScanFactor = 4;
+
+    /// <summary>
+    /// What <see cref="NearbySlicesAsync"/> answers, worked out over slices already resolved in reading
+    /// order (null where a chapter cannot be read), for a caller that holds a whole series. The two
+    /// must agree, or the background credit scan and the reader compare against different chapters.
+    /// </summary>
+    internal static (List<ChapterSlice> Before, List<ChapterSlice> After) NearbyOf(
+        IReadOnlyList<ChapterSlice?> ordered, int at, int each, Func<ChapterSlice, bool> usable)
+    {
+        var reach = each * NearbyScanFactor;
+        var before = new List<ChapterSlice>();
+        for (var i = at - 1; i >= Math.Max(0, at - reach) && before.Count < each; i--)
+        {
+            if (ordered[i] is { } slice && usable(slice))
+            {
+                before.Add(slice);
+            }
+        }
+
+        var after = new List<ChapterSlice>();
+        for (var i = at + 1; i < Math.Min(ordered.Count, at + 1 + reach) && after.Count < each; i++)
+        {
+            if (ordered[i] is { } slice && usable(slice))
+            {
+                after.Add(slice);
+            }
+        }
+
+        return (before, after);
+    }
+
+    public async Task<(List<ChapterSlice> Before, List<ChapterSlice> After)> NearbySlicesAsync(
+        Chapter chapter, int each, Func<ChapterSlice, bool> usable, CancellationToken ct)
+    {
+        var ordered = await ReadingOrderAsync(chapter, ct);
+        var at = ordered.IndexOf(chapter.Id);
+        if (at < 0)
+        {
+            return ([], []);
+        }
+
+        var reach = each * NearbyScanFactor;
+        var before = ordered[Math.Max(0, at - reach)..at];
+        before.Reverse();
+        var after = ordered[(at + 1)..Math.Min(ordered.Count, at + 1 + reach)];
+        var found = (Before: new List<ChapterSlice>(), After: new List<ChapterSlice>());
+        var (b, a) = (0, 0);
+        while ((found.Before.Count < each && b < before.Count) || (found.After.Count < each && a < after.Count))
+        {
+            var askBefore = before.Skip(b).Take(each - found.Before.Count).ToList();
+            var askAfter = after.Skip(a).Take(each - found.After.Count).ToList();
+            b += askBefore.Count;
+            a += askAfter.Count;
+            var slices = await SlicesAsync([.. askBefore, .. askAfter], ct);
+            found.Before.AddRange(askBefore.Select(slices.GetValueOrDefault).OfType<ChapterSlice>().Where(usable));
+            found.After.AddRange(askAfter.Select(slices.GetValueOrDefault).OfType<ChapterSlice>().Where(usable));
+        }
+
+        return found;
+    }
+
+    private Task<List<int>> ReadingOrderAsync(Chapter chapter, CancellationToken ct) =>
+        ReadingOrderAsync(chapter.SeriesId, chapter.Language, ct);
+
+    /// <summary>The downloaded chapters of a series in one language, in reading order.</summary>
+    public async Task<List<int>> ReadingOrderAsync(int seriesId, string language, CancellationToken ct)
+    {
+        var siblings = await db.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId && c.Language == language && c.ChapterFileId != null)
+            .Select(c => new { c.Id, c.Number, c.Volume })
+            .ToListAsync(ct);
+
+        return [.. ChapterOrder.Sort(siblings, c => c.Number, c => c.Volume, c => c.Id).Select(c => c.Id)];
+    }
+
     public async Task<ChapterSlice?> SliceAsync(int chapterId, CancellationToken ct)
     {
         var row = await db.Chapters
@@ -81,7 +185,8 @@ public class ReaderService(
         var (start, count) = SliceBounds(info, row.Chapter.Number, row.SharesFile);
 
         return new ChapterSlice(
-            row.Chapter, row.Series, file.Id, absolute, file.Size, info.Pages, start, count);
+            row.Chapter, row.Series, file.Id, absolute, file.Size, info.Pages, start, count,
+            EdgeKeyOf(info, start, count), info.Entries);
     }
 
     /// <summary>Just what serving one page or thumbnail needs: no Chapter or Series entity.</summary>
@@ -200,7 +305,8 @@ public class ReaderService(
 
             var (start, count) = SliceBounds(info, row.Chapter.Number, row.SharesFile);
             slices[row.Chapter.Id] = new ChapterSlice(
-                row.Chapter, row.Series, row.File.Id, absolute, row.File.Size, info.Pages, start, count);
+                row.Chapter, row.Series, row.File.Id, absolute, row.File.Size, info.Pages, start, count,
+            EdgeKeyOf(info, start, count), info.Entries);
         }
 
         return slices;

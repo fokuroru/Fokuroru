@@ -81,7 +81,9 @@ msgid "{0, plural, one {# chapter selected} other {# chapters selected}}"
 msgstr "{0, plural, one {# chapter selected} other {# chapters selected}}"
 
 #. placeholder {0}: chapterIds.length
+#. placeholder {0}: g.chapters
 #: src/components/LinkFileToChaptersModal.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, one {# chapter} other {# chapters}}"
 
@@ -194,6 +196,11 @@ msgstr "{0, plural, one {# skipped} other {# skipped}}"
 #: src/pages/DiscoverPage.tsx
 msgid "{0, plural, one {# title} other {# titles}}"
 msgstr "{0, plural, one {# title} other {# titles}}"
+
+#. placeholder {0}: group.unconfirmed
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{0, plural, one {# to confirm} other {# to confirm}}"
+msgstr "{0, plural, one {# to confirm} other {# to confirm}}"
 
 #. placeholder {0}: selected.length
 #: src/components/SourceMappingsSection.tsx
@@ -540,6 +547,14 @@ msgstr "{chapterCount, plural, one {# chapter} other {# chapters}}"
 msgid "{chapterMinChip}–{chapterMaxChip} ch"
 msgstr "{chapterMinChip}–{chapterMaxChip} ch"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{chapters, plural, one {# chapter in {series} series} other {# chapters in {series} series}}"
+msgstr "{chapters, plural, one {# chapter in {series} series} other {# chapters in {series} series}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{chapters, plural, one {# chapter} other {# chapters}}"
+msgstr "{chapters, plural, one {# chapter} other {# chapters}}"
+
 #: src/pages/SeriesDetailPage.tsx
 msgid "{chaptersChecked, plural, one {Upgrade scan finished: no better copy for the # chapter checked} other {Upgrade scan finished: no better copies for the # chapters checked}}"
 msgstr "{chaptersChecked, plural, one {Upgrade scan finished: no better copy for the # chapter checked} other {Upgrade scan finished: no better copies for the # chapters checked}}"
@@ -584,6 +599,10 @@ msgstr "{completeVolumes, plural, one {# volume already complete} other {# volum
 msgid "{conditionCount, plural, one {# condition} other {# conditions}}"
 msgstr "{conditionCount, plural, one {# condition} other {# conditions}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{conflicts, plural, one {# file carries notices that name different groups, so it was left without one.} other {# files carry notices that name different groups, so they were left without one.}}"
+msgstr "{conflicts, plural, one {# file carries notices that name different groups, so it was left without one.} other {# files carry notices that name different groups, so they were left without one.}}"
+
 #: src/pages/ScrobblePage.tsx
 msgid "{connected} connected"
 msgstr "{connected} connected"
@@ -595,6 +614,10 @@ msgstr "{connectedCount, plural, one {# connected} other {# connected}}"
 #: src/pages/stats/sections/ReadingSection.tsx
 msgid "{count, plural, one {# ch} other {# ch}}"
 msgstr "{count, plural, one {# ch} other {# ch}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{count, plural, one {# chapter carries these notices and has no group yet. It gets {title}.} other {# chapters carry these notices and have no group yet. They get {title}.}}"
+msgstr "{count, plural, one {# chapter carries these notices and has no group yet. It gets {title}.} other {# chapters carry these notices and have no group yet. They get {title}.}}"
 
 #: src/components/CatalogueRules.tsx
 msgid "{count, plural, one {# series matches} other {# series match}}"
@@ -616,6 +639,10 @@ msgstr "{count, plural, one {# unread} other {# unread}}"
 msgid "{count, plural, one {Delete # archive?} other {Delete # archives?}}"
 msgstr "{count, plural, one {Delete # archive?} other {Delete # archives?}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{count, plural, one {Give to # chapter} other {Give to # chapters}}"
+msgstr "{count, plural, one {Give to # chapter} other {Give to # chapters}}"
+
 #: src/components/discover/RecommendationFeedbackMenu.tsx
 msgid "{count, plural, one {Hidden # title} other {Hidden # titles}}"
 msgstr "{count, plural, one {Hidden # title} other {Hidden # titles}}"
@@ -635,6 +662,10 @@ msgstr "{count, plural, one {Show # affected series} other {Show # affected seri
 #: src/components/import/MihonSummary.tsx
 msgid "{created, plural, one {# series added} other {# series added}}"
 msgstr "{created, plural, one {# series added} other {# series added}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{currentMissing, plural, =0 {Give to chapters} one {Give to # chapter} other {Give to # chapters}}"
+msgstr "{currentMissing, plural, =0 {Give to chapters} one {Give to # chapter} other {Give to # chapters}}"
 
 #: src/pages/stats/ActivityFeed.tsx
 msgid "{cycles, plural, one {re-added #×} other {re-added #×}}"
@@ -776,6 +807,10 @@ msgstr "{gone, plural, one {Moved # file to the recycle bin} other {Moved # file
 #: src/components/settings/UsersSection.tsx
 msgid "{granted, plural, one {# granted} other {# granted}}"
 msgstr "{granted, plural, one {# granted} other {# granted}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{groupCount, plural, one {# group} other {# groups}}"
+msgstr "{groupCount, plural, one {# group} other {# groups}}"
 
 #: src/components/ui/CoverCard.tsx
 msgid "{have} of {totalLabel}"
@@ -979,6 +1014,14 @@ msgstr "{minutes, plural, one {about # min left} other {about # min left}}"
 msgid "{minutesPerChapter} min / ch"
 msgstr "{minutesPerChapter} min / ch"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{missing, plural, one {# chapter has no group yet} other {# chapters have no group yet}}"
+msgstr "{missing, plural, one {# chapter has no group yet} other {# chapters have no group yet}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{missing, plural, one {# without a group} other {# without a group}}"
+msgstr "{missing, plural, one {# without a group} other {# without a group}}"
+
 #: src/api/upgrades.ts
 msgid "{missingCount, plural, one {adds # chapter you don't have} other {adds # chapters you don't have}}"
 msgstr "{missingCount, plural, one {adds # chapter you don't have} other {adds # chapters you don't have}}"
@@ -1051,6 +1094,10 @@ msgstr "{name}: {ok}/{total} succeeded, first error: {firstError}"
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{named, plural, one {Named # notice {typed}} other {Named # notices {typed}}}"
+msgstr "{named, plural, one {Named # notice {typed}} other {Named # notices {typed}}}"
+
 #: src/components/home/RecentlyAddedRail.tsx
 msgid "{newChapterCount, plural, one {# new} other {# new}}"
 msgstr "{newChapterCount, plural, one {# new} other {# new}}"
@@ -1062,6 +1109,14 @@ msgstr "{newChapterCount, plural, one {# recent chapter file} other {# recent ch
 #: src/components/ImportReviewModal.tsx
 msgid "{newChapterCount, plural, one {Brings # chapter you do not have} other {Brings # chapters you do not have}}"
 msgstr "{newChapterCount, plural, one {Brings # chapter you do not have} other {Brings # chapters you do not have}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{notices, plural, one {# notice} other {# notices}}"
+msgstr "{notices, plural, one {# notice} other {# notices}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{noticeTotal, plural, one {# notice} other {# notices}}"
+msgstr "{noticeTotal, plural, one {# notice} other {# notices}}"
 
 #: src/components/series/SeriesHero.tsx
 #: src/components/TagBuckets.tsx
@@ -1243,6 +1298,10 @@ msgstr "{selectedCount} of {totalCount} selected"
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} selected"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{series, plural, one {# series} other {# series}}"
+msgstr "{series, plural, one {# series} other {# series}}"
+
 #: src/pages/rewind/slides.tsx
 msgid "{seriesAdded, plural, one {series added} other {series added}}"
 msgstr "{seriesAdded, plural, one {series added} other {series added}}"
@@ -1421,6 +1480,10 @@ msgstr "{topSourceName} delivered {topSourceRate} of its downloads in the last 3
 msgid "{total, plural, one {# chapter listed, none wanted, nothing will download} other {# chapters listed, none wanted, nothing will download}}"
 msgstr "{total, plural, one {# chapter listed, none wanted, nothing will download} other {# chapters listed, none wanted, nothing will download}}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{total, plural, one {# chapter} other {# chapters}}"
+msgstr "{total, plural, one {# chapter} other {# chapters}}"
+
 #: src/pages/ImportPage.tsx
 msgid "{total, plural, one {Imported {ok}/# folder} other {Imported {ok}/# folders}}"
 msgstr "{total, plural, one {Imported {ok}/# folder} other {Imported {ok}/# folders}}"
@@ -1436,6 +1499,10 @@ msgstr "{total, plural, one {Relink # chapter} other {Relink # chapters}}"
 #: src/pages/settings/ManageSourcesModal.tsx
 msgid "{total, plural, one {Search # source} other {Search # sources}}"
 msgstr "{total, plural, one {Search # source} other {Search # sources}}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "{total, plural, one {Show all # chapter} other {Show all # chapters}}"
+msgstr "{total, plural, one {Show all # chapter} other {Show all # chapters}}"
 
 #: src/pages/discover/AnimeSignalsSection.tsx
 msgid "{total, plural, one {Show all #} other {Show all #}}"
@@ -1805,6 +1872,10 @@ msgstr "A better release replaced a downloaded chapter's file."
 msgid "A candidate must beat the current file's score by at least this much."
 msgstr "A candidate must beat the current file's score by at least this much."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "A change reaches readers once Maki has searched its chapters again in the background."
+msgstr "A change reaches readers once Maki has searched its chapters again in the background."
+
 #: src/components/NotificationsSection.tsx
 msgid "A chapter download failed."
 msgstr "A chapter download failed."
@@ -1880,6 +1951,10 @@ msgstr "A newer Fōkurōru release was published."
 #: src/pages/ActivityPage.tsx
 msgid "A newer upgrade has replaced this file since"
 msgstr "A newer upgrade has replaced this file since"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "A notice appears once Maki finds the same credit page or ad in several chapters, in the background search or when a chapter is opened."
+msgstr "A notice appears once Maki finds the same credit page or ad in several chapters, in the background search or when a chapter is opened."
 
 #: src/api/queue.ts
 msgid "A page the source sent is not a readable image"
@@ -2259,6 +2334,10 @@ msgstr "Admin claim"
 msgid "Administrator"
 msgstr "Administrator"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Ads an aggregator site pastes into chapters. They never name a group, so they never give one to chapters."
+msgstr "Ads an aggregator site pastes into chapters. They never name a group, so they never give one to chapters."
+
 #: src/components/settings/ReadingProfilesSection.tsx
 msgid "Advance to the next chapter at the end"
 msgstr "Advance to the next chapter at the end"
@@ -2475,6 +2554,10 @@ msgstr "Also match every tag filed under this one"
 #: src/pages/SeriesDetailPage.tsx
 msgid "Also move the files to the recycle bin"
 msgstr "Also move the files to the recycle bin"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Also read as {alsoReadAs}"
+msgstr "Also read as {alsoReadAs}"
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "Alt titles"
@@ -2819,6 +2902,14 @@ msgstr "Auto-matching is already running."
 msgid "Auto-matching is still running. It'll be free in a moment."
 msgstr "Auto-matching is still running. It'll be free in a moment."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Automatic (hidden)"
+msgstr "Automatic (hidden)"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Automatic (kept)"
+msgstr "Automatic (kept)"
+
 #: src/components/ui/language.ts
 msgid "Automatic (match my browser)"
 msgstr "Automatic (match my browser)"
@@ -2857,6 +2948,7 @@ msgid "Avoided"
 msgstr "Avoided"
 
 #: src/components/SetupWizard.tsx
+#: src/components/ui/DrillPanel.tsx
 #: src/lib/navHistory.tsx
 #: src/pages/reader/ChapterEnd.tsx
 #: src/pages/reader/ReaderToolbar.tsx
@@ -3088,6 +3180,10 @@ msgstr "Both"
 msgid "Bottom"
 msgstr "Bottom"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Bottom {percent}% of a page"
+msgstr "Bottom {percent}% of a page"
+
 #: src/components/CatalogueFilters.tsx
 msgid "Boys Love"
 msgstr "Boys Love"
@@ -3229,6 +3325,7 @@ msgstr "Can't read this download"
 #: src/components/RelinkFilesModal.tsx
 #: src/components/series/SeriesProgress.tsx
 #: src/components/SeriesFilesSection.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/components/settings/UpgradeProfilesSection.tsx
 #: src/components/settings/UsersSection.tsx
@@ -3473,6 +3570,10 @@ msgstr "Ch.{number}"
 msgid "Change"
 msgstr "Change"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Change group"
+msgstr "Change group"
+
 #: src/pages/discover/ManageSignalsModal.tsx
 msgid "Change how individual titles affect recommendations."
 msgstr "Change how individual titles affect recommendations."
@@ -3651,6 +3752,10 @@ msgstr "Chapters downloaded automatically"
 #: src/components/home/homeSectionDefs.ts
 msgid "Chapters downloading right now. Only shows while something is."
 msgstr "Chapters downloading right now. Only shows while something is."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Chapters given the group"
+msgstr "Chapters given the group"
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "Chapters known"
@@ -4099,13 +4204,25 @@ msgstr "Config key"
 msgid "configured, not connected"
 msgstr "configured, not connected"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm"
+msgstr "Confirm"
+
 #: src/pages/ImportPage.tsx
 msgid "Confirm metadata matches"
 msgstr "Confirm metadata matches"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm name"
+msgstr "Confirm name"
+
 #: src/pages/SetupAccountPage.tsx
 msgid "Confirm password"
 msgstr "Confirm password"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirm the name before giving it to chapters."
+msgstr "Confirm the name before giving it to chapters."
 
 #: src/components/settings/AccountSection.tsx
 msgid "Confirm your password to link"
@@ -4114,6 +4231,10 @@ msgstr "Confirm your password to link"
 #: src/components/settings/AccountSection.tsx
 msgid "Confirm your password to turn it off"
 msgstr "Confirm your password to turn it off"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Confirmed"
+msgstr "Confirmed"
 
 #: src/pages/ScrobblePage.tsx
 msgid "Connect"
@@ -4440,6 +4561,14 @@ msgstr "Couldn't be measured"
 msgid "Couldn't load notification connections"
 msgstr "Couldn't load notification connections"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Couldn't load the release groups"
+msgstr "Couldn't load the release groups"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Couldn't load these notices"
+msgstr "Couldn't load these notices"
+
 #: src/components/home/AnimeResumeRail.tsx
 #: src/components/rails/CustomRailSection.tsx
 msgid "Couldn't load this rail"
@@ -4595,6 +4724,10 @@ msgstr "Creators you follow"
 #: src/pages/stats/sections/TasteSection.tsx
 msgid "Creators you return to"
 msgstr "Creators you return to"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Credit notice"
+msgstr "Credit notice"
 
 #: src/pages/reader/enhanceMethods.ts
 msgid "Crisp line art (server)"
@@ -5175,6 +5308,7 @@ msgstr "Don't want specials"
 #: src/components/layout/PageLayoutEditor.tsx
 #: src/components/series/SeriesProgress.tsx
 #: src/components/SeriesFilesSection.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/TagBrowserModal.tsx
 #: src/pages/LibraryPage.tsx
 #: src/pages/SeriesDetailPage.tsx
@@ -5620,6 +5754,10 @@ msgstr "Enlarge"
 msgid "Enlarge and crop"
 msgstr "Enlarge and crop"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Enlarge the image"
+msgstr "Enlarge the image"
+
 #: src/pages/LoginPage.tsx
 msgid "Enter one of your recovery codes"
 msgstr "Enter one of your recovery codes"
@@ -5672,6 +5810,10 @@ msgstr "Every chapter"
 msgid "Every chapter after"
 msgstr "Every chapter after"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Every chapter here already has a group."
+msgstr "Every chapter here already has a group."
+
 #: src/components/RelinkFilesModal.tsx
 msgid "Every chapter is already on the best file available."
 msgstr "Every chapter is already on the best file available."
@@ -5716,6 +5858,10 @@ msgstr "Every genre"
 #: src/components/settings/ProgressSection.tsx
 msgid "Every month"
 msgstr "Every month"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Every notice"
+msgstr "Every notice"
 
 #: src/pages/NotificationsPage.tsx
 msgid "Every notification goes, read and unread. This can't be undone."
@@ -6037,6 +6183,10 @@ msgstr "Files deleted, monitoring off, on hold on trackers"
 msgid "Files on disk"
 msgstr "Files on disk"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Files renamed"
+msgstr "Files renamed"
+
 #: src/pages/ActivityPage.tsx
 msgid "Files replaced by the automatic upgrader show up here."
 msgstr "Files replaced by the automatic upgrader show up here."
@@ -6090,6 +6240,10 @@ msgstr "Filters ({appliedCount})"
 msgid "Find a better copy of {pickLabel}"
 msgstr "Find a better copy of {pickLabel}"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Find a group"
+msgstr "Find a group"
+
 #: src/components/import/ImportMatchFinder.tsx
 msgid "Find a match for {folderName}"
 msgstr "Find a match for {folderName}"
@@ -6101,6 +6255,10 @@ msgstr "Find better copy"
 #: src/components/discover/SourcePreviewPanel.tsx
 msgid "Find chapter 1 on your sources"
 msgstr "Find chapter 1 on your sources"
+
+#: src/pages/SettingsPage.tsx
+msgid "Find credit pages in the background"
+msgstr "Find credit pages in the background"
 
 #: src/components/import/MihonReview.tsx
 msgid "Find match"
@@ -6386,6 +6544,10 @@ msgstr "From {label}"
 msgid "From {source}. You can keep browsing while it downloads."
 msgstr "From {source}. You can keep browsing while it downloads."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "From chapters"
+msgstr "From chapters"
+
 #: src/components/RelinkFilesModal.tsx
 msgid "From its name"
 msgstr "From its name"
@@ -6496,6 +6658,10 @@ msgstr "Gets past Cloudflare for sources like MangaFire. Without it those source
 msgid "Girls Love"
 msgstr "Girls Love"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Give {title} to chapters"
+msgstr "Give {title} to chapters"
+
 #: src/components/DiscoverPresets.tsx
 #: src/components/rails/CustomRailEditor.tsx
 msgid "Give it a name"
@@ -6508,6 +6674,10 @@ msgstr "Give others their own account, library access and reading history."
 #: src/pages/SettingsPage.tsx
 msgid "Give up on a chapter after (minutes)"
 msgstr "Give up on a chapter after (minutes)"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Given to chapters"
+msgstr "Given to chapters"
 
 #: src/components/settings/ReadingProfilesSection.tsx
 msgid "Glide through vertical navigation's steps instead of jumping."
@@ -6583,9 +6753,25 @@ msgstr "Grid view"
 msgid "Group matches (regex)"
 msgstr "Group matches (regex)"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group name"
+msgstr "Group name"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group name for this notice"
+msgstr "Group name for this notice"
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Group with the tier above"
 msgstr "Group with the tier above"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group: {groupName}, from chapters"
+msgstr "Group: {groupName}, from chapters"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Group: {groupName}, set by you"
+msgstr "Group: {groupName}, set by you"
 
 #: src/pages/discover/TasteTab.tsx
 msgid "Groups overlap on purpose, so one series can belong to several of them."
@@ -6702,10 +6888,15 @@ msgid "Hiatus"
 msgstr "Hiatus"
 
 #: src/components/layout/PageLayoutEditor.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/pages/discover/FeedbackLab.tsx
 #: src/pages/discover/ManageSignalsModal.tsx
 msgid "Hidden"
 msgstr "Hidden"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Hidden and named"
+msgstr "Hidden and named"
 
 #: src/components/DiscoverPresets.tsx
 msgid "Hidden everywhere"
@@ -6746,6 +6937,10 @@ msgstr "Hide {label}"
 #: src/pages/HealthPage.tsx
 msgid "Hide affected series"
 msgstr "Hide affected series"
+
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Hide credit pages"
+msgstr "Hide credit pages"
 
 #: src/components/CatalogueRules.tsx
 msgid "Hide everywhere on Discover"
@@ -7462,6 +7657,10 @@ msgstr "Keeps taking better scoring copies until one scores {upgradeUntilScore}"
 msgid "Keeps this series out of tracker pushes, and out of stats entirely on Full."
 msgstr "Keeps this series out of tracker pushes, and out of stats entirely on Full."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Kept"
+msgstr "Kept"
+
 #: src/components/RelinkFilesModal.tsx
 msgid "Kept as linked"
 msgstr "Kept as linked"
@@ -7744,6 +7943,10 @@ msgstr "Leave empty to send to every device."
 msgid "Leave empty to use this profile only on series you pin it to."
 msgstr "Leave empty to use this profile only on series you pin it to."
 
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Leave out credit and recruitment pages that repeat at the start or end of chapters."
+msgstr "Leave out credit and recruitment pages that repeat at the start or end of chapters."
+
 #: src/components/rails/CustomRailEditor.tsx
 msgid "Leave out series in your library"
 msgstr "Leave out series in your library"
@@ -7753,6 +7956,10 @@ msgstr "Leave out series in your library"
 #: src/pages/reader/ReaderSettingsControls.tsx
 msgid "Left"
 msgstr "Left"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Left alone"
+msgstr "Left alone"
 
 #: src/components/settings/ReadingProfilesSection.tsx
 msgid "left to right"
@@ -8126,6 +8333,10 @@ msgstr "Make a new code"
 msgid "Make this my rating"
 msgstr "Make this my rating"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Maki could not read a group name off these. Name each notice below, or mark it as a site ad."
+msgstr "Maki could not read a group name off these. Name each notice below, or mark it as a site ad."
+
 #: src/components/QueuePause.tsx
 msgid "Maki stops starting new downloads. Chapters already downloading finish, and nothing is removed from the queue. Torrents already handed to the download client keep downloading."
 msgstr "Maki stops starting new downloads. Chapters already downloading finish, and nothing is removed from the queue. Torrents already handed to the download client keep downloading."
@@ -8430,6 +8641,26 @@ msgstr "Medium confidence"
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Menu only"
 msgstr "Menu only"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge"
+msgstr "Merge"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge {from} into"
+msgstr "Merge {from} into"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge into {into}"
+msgstr "Merge into {into}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merge into another group"
+msgstr "Merge into another group"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Merged {from} into {into}"
+msgstr "Merged {from} into {into}"
 
 #: src/pages/ImportPage.tsx
 msgid "Merging folder"
@@ -8800,6 +9031,14 @@ msgstr "n/a"
 msgid "Name"
 msgstr "Name"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Name a notice to give its group to chapters."
+msgstr "Name a notice to give its group to chapters."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Name group"
+msgstr "Name group"
+
 #: src/pages/SetupAccountPage.tsx
 msgid "Name your reverse proxy under Trusted proxies, or rate limiting and the audit log will see the proxy instead of the client."
 msgstr "Name your reverse proxy under Trusted proxies, or rate limiting and the audit log will see the proxy instead of the client."
@@ -9054,9 +9293,17 @@ msgstr "No changes yet"
 msgid "No chapter here carries a reading time, so there is no pace to report."
 msgstr "No chapter here carries a reading time, so there is no pace to report."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No chapter in the library carries these any more."
+msgstr "No chapter in the library carries these any more."
+
 #: src/pages/ImportPage.tsx
 msgid "no chapter or volume number in the name"
 msgstr "no chapter or volume number in the name"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No chapter that carries it can be read right now."
+msgstr "No chapter that carries it can be read right now."
 
 #: src/pages/ImportPage.tsx
 msgid "no chapter with this number in the series"
@@ -9125,6 +9372,22 @@ msgstr "No folder yet"
 #: src/pages/stats/sections/ProgressSection.tsx
 msgid "No goals set yet."
 msgstr "No goals set yet."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group"
+msgstr "No group"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group by that name."
+msgstr "No group by that name."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No group name"
+msgstr "No group name"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No hidden notices yet"
+msgstr "No hidden notices yet"
 
 #: src/pages/ActivityPage.tsx
 msgid "No history yet"
@@ -9202,6 +9465,10 @@ msgstr "No metadata match, rename the folder closer to the title and rescan."
 #: src/pages/reader/ContinuousView.tsx
 msgid "No more chapters"
 msgstr "No more chapters"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "No notices yet"
+msgstr "No notices yet"
 
 #: src/components/NotificationsSection.tsx
 msgid "No notification connections yet."
@@ -9489,6 +9756,10 @@ msgstr "Not analyzed"
 #: src/pages/reader/ReaderSettingsControls.tsx
 msgid "Not available"
 msgstr "Not available"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Not available offline"
+msgstr "Not available offline"
 
 #: src/components/releases/ReleaseOutlookSummary.tsx
 msgid "Not checked for new chapters: it is finished and complete, or has no source switched on."
@@ -9836,6 +10107,22 @@ msgstr "Nothing worth grabbing in the results"
 #: src/components/NotificationBell.tsx
 msgid "Nothing yet"
 msgstr "Nothing yet"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notice"
+msgstr "Notice"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notice {noticeId}"
+msgstr "Notice {noticeId}"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notices"
+msgstr "Notices"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Notices to list"
+msgstr "Notices to list"
 
 #: src/components/NotificationsSection.tsx
 msgid "Notifiarr posts here through its Discord bot."
@@ -10259,6 +10546,10 @@ msgstr "Originals wait {0} days in the upgrade trash ({1}) and can be restored f
 #: src/pages/stats/charts/SplitBar.tsx
 msgid "Other"
 msgstr "Other"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Other groups"
+msgstr "Other groups"
 
 #: src/components/discover/DiscoverHero.tsx
 msgid "Other picks for you"
@@ -11182,6 +11473,10 @@ msgstr "Read next chapter"
 msgid "Read now"
 msgstr "Read now"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Read off the image text, which gets the name right about two times in three. Confirm or correct it before giving it to chapters."
+msgstr "Read off the image text, which gets the name right about two times in three. Confirm or correct it before giving it to chapters."
+
 #: src/pages/stats/sections/HabitsSection.tsx
 msgid "Read slowly over a long span"
 msgstr "Read slowly over a long span"
@@ -11220,6 +11515,10 @@ msgstr "Reader thumbnails: {thumbnailFilesLabel} files, {thumbnailBytesLabel}"
 #: src/pages/settings/UpscalingSection.tsx
 msgid "Readers can pick the ticked models. Saving a ticked model that isn't downloaded yet starts its download."
 msgstr "Readers can pick the ticked models. Saving a ticked model that isn't downloaded yet starts its download."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Readers get it"
+msgstr "Readers get it"
 
 #: src/api/hooks.ts
 msgid "Readers like you"
@@ -11307,6 +11606,10 @@ msgstr "Reads each archive's table of contents, not its contents. Seconds for a 
 #: src/pages/HealthPage.tsx
 msgid "Reads every byte and checks it against the archive's own checksums, which is what catches a file that has rotted on disk. A full read of the library: around half an hour per 100 GB on a hard disk. Files are verified as they arrive, so this is for re-checking what is already there."
 msgstr "Reads every byte and checks it against the archive's own checksums, which is what catches a file that has rotted on disk. A full read of the library: around half an hour per 100 GB on a hard disk. Files are verified as they arrive, so this is for re-checking what is already there."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Reads like {likeGroup}"
+msgstr "Reads like {likeGroup}"
 
 #: src/pages/ScrobblePage.tsx
 msgid "Reads reading progress from Kavita and pushes forward-only updates to your trackers every {intervalMinutes, plural, one {# minute} other {# minutes}}. Remote progress is never lowered and completed entries are never demoted. Configure credentials in Settings."
@@ -11553,6 +11856,11 @@ msgstr "Related to your seeds"
 msgid "Release for next chapter"
 msgstr "Release for next chapter"
 
+#: src/components/settings/CreditGroupsModal.tsx
+#: src/pages/SettingsPage.tsx
+msgid "Release groups"
+msgstr "Release groups"
+
 #: src/api/upgrades.ts
 msgid "Release name matches (regex)"
 msgstr "Release name matches (regex)"
@@ -11677,6 +11985,10 @@ msgstr "Remove goal"
 #: src/components/SourceMappingsSection.tsx
 msgid "Remove mapping"
 msgstr "Remove mapping"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Remove name"
+msgstr "Remove name"
 
 #: src/pages/RequestsPage.tsx
 msgid "Remove request"
@@ -12331,6 +12643,7 @@ msgstr "Sample chapter"
 #: src/components/NotificationsSection.tsx
 #: src/components/rails/CustomRailEditor.tsx
 #: src/components/reader/TapZoneEditor.tsx
+#: src/components/settings/CreditGroupsModal.tsx
 #: src/components/settings/ReadingProfilesSection.tsx
 #: src/components/settings/SaveButton.tsx
 #: src/components/settings/UpgradeProfilesSection.tsx
@@ -12392,6 +12705,10 @@ msgstr "Save filters"
 #: src/pages/HealthPage.tsx
 msgid "Save health settings"
 msgstr "Save health settings"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Save name"
+msgstr "Save name"
 
 #: src/components/SourceCompareModal.tsx
 msgid "Save order"
@@ -12826,6 +13143,10 @@ msgstr "Search your library"
 msgid "searched as “{cleanedTitle}”"
 msgstr "searched as “{cleanedTitle}”"
 
+#: src/pages/SettingsPage.tsx
+msgid "Searches chapters for repeated credit and recruitment pages ahead of reading. Turn on \"Hide credit pages\" in a reading profile to leave them out."
+msgstr "Searches chapters for repeated credit and recruitment pages ahead of reading. Turn on \"Hide credit pages\" in a reading profile to leave them out."
+
 #: src/components/discover/SourcePreviewPanel.tsx
 msgid "Searches each enabled source for this title and links the first chapter on the site, so you can try it before adding it."
 msgstr "Searches each enabled source for this title and links the first chapter on the site, so you can try it before adding it."
@@ -13173,6 +13494,10 @@ msgstr "Session lifetime (days)"
 msgid "Sessions"
 msgstr "Sessions"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Set by you."
+msgstr "Set by you."
+
 #: src/components/settings/ProgressSection.tsx
 msgid "Set goal"
 msgstr "Set goal"
@@ -13518,6 +13843,18 @@ msgstr "Single sign-on removed from your account"
 #: src/components/settings/SecuritySection.tsx
 msgid "Single sign-on saved. Restart Fōkurōru to apply it."
 msgstr "Single sign-on saved. Restart Fōkurōru to apply it."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ad"
+msgstr "Site ad"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ads"
+msgstr "Site ads"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Site ads never give a group to chapters."
+msgstr "Site ads never give a group to chapters."
 
 #: src/pages/HealthPage.tsx
 msgid "Sits in <0>{seriesTitle}</0> and parses to {chapterCount, plural, one {1 chapter} other {# chapters}} in it."
@@ -14007,6 +14344,14 @@ msgstr "Success"
 msgid "Success and wait cover the last 30 days."
 msgstr "Success and wait cover the last 30 days."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Suggested"
+msgstr "Suggested"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Suggested name: {suggested}"
+msgstr "Suggested name: {suggested}"
+
 #: src/api/hooks.ts
 #: src/components/layout/SpiceButton.tsx
 #: src/components/ui/status.tsx
@@ -14145,6 +14490,10 @@ msgstr "Tags to exclude"
 msgid "Tags to include"
 msgstr "Tags to include"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Taken from chapters that already carry this group."
+msgstr "Taken from chapters that already carry this group."
+
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Tap the page to see what a tap does."
 msgstr "Tap the page to see what a tap does."
@@ -14277,6 +14626,10 @@ msgstr "The chapter numbers are in the archive's page file names. Certain."
 msgid "The chapters stay in the list with their read history, and Maki won't download them again unless you ask."
 msgstr "The chapters stay in the list with their read history, and Maki won't download them again unless you ask."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "The credit pages and ads Maki found, grouped by the release group they name."
+msgstr "The credit pages and ads Maki found, grouped by the release group they name."
+
 #: src/pages/SettingsPage.tsx
 msgid "The current feed URL stops working immediately. Every app using it needs the new one."
 msgstr "The current feed URL stops working immediately. Every app using it needs the new one."
@@ -14406,6 +14759,10 @@ msgstr "The newest titles from the creators and studios you follow. Empty until 
 #: src/components/releases/ReleaseOutlookSummary.tsx
 msgid "The next check is due."
 msgstr "The next check is due."
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "The notices of both groups take that name, set by you. Chapters that already carry a group keep it."
+msgstr "The notices of both groups take that name, set by you. Chapters that already carry a group keep it."
 
 #: src/pages/discover/TasteTab.tsx
 msgid "The odd one out"
@@ -15015,6 +15372,10 @@ msgstr "Tools you already run"
 msgid "Top"
 msgstr "Top"
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Top {percent}% of a page"
+msgstr "Top {percent}% of a page"
+
 #: src/components/reader/TapZoneEditor.tsx
 msgid "Top and bottom"
 msgstr "Top and bottom"
@@ -15112,6 +15473,7 @@ msgid "Try a shorter or alternative query."
 msgstr "Try a shorter or alternative query."
 
 #: src/components/discover/SourcePreviewPanel.tsx
+#: src/components/ui/ListState.tsx
 #: src/pages/DiscoverPage.tsx
 #: src/pages/reader/ContinuousView.tsx
 #: src/pages/reader/DownloadSplash.tsx
@@ -15293,6 +15655,10 @@ msgstr "Unmatched"
 #: src/pages/LibraryPage.tsx
 msgid "Unmonitored"
 msgstr "Unmonitored"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Unnamed group"
+msgstr "Unnamed group"
 
 #: src/components/layout/SidebarFooter.tsx
 msgid "Unofficial build (not a tagged release)"
@@ -15981,9 +16347,12 @@ msgid "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove w
 msgstr "watermark, watermarks, logo, aggregator, scanlation site, stamp, remove watermark"
 
 #: src/pages/settings/registry.ts
-#: src/pages/SettingsPage.tsx
 msgid "Watermarks"
 msgstr "Watermarks"
+
+#: src/pages/SettingsPage.tsx
+msgid "Watermarks and credit pages"
+msgstr "Watermarks and credit pages"
 
 #: src/pages/settings/SuwayomiCards.tsx
 msgid "Web address for browsers"
@@ -16123,6 +16492,10 @@ msgstr "When you are up to date on a series, new chapters download but stay out 
 msgid "Where files live, how they are named, and where metadata comes from."
 msgstr "Where files live, how they are named, and where metadata comes from."
 
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Where it appears"
+msgstr "Where it appears"
+
 #: src/pages/LibraryPage.tsx
 msgid "Where the files on disk came from, which can outlive the link"
 msgstr "Where the files on disk came from, which can outlive the link"
@@ -16142,6 +16515,10 @@ msgstr "Where to go next"
 #: src/pages/stats/sections/HabitsSection.tsx
 msgid "Where you stop"
 msgstr "Where you stop"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Where your file naming format uses the group, Maki renames these files on disk."
+msgstr "Where your file naming format uses the group, Maki renames these files on disk."
 
 #: src/components/SetupWizard.tsx
 msgid "Where your manga is stored, or should be. Fōkurōru creates one folder per series inside it. If you use Kavita, point it at the same place."
@@ -16215,6 +16592,10 @@ msgstr "Whole franchise"
 #: src/pages/StatsPage.tsx
 msgid "Whole library"
 msgstr "Whole library"
+
+#: src/components/settings/CreditGroupsModal.tsx
+msgid "Whole page"
+msgstr "Whole page"
 
 #: src/api/upgrades.ts
 msgid "Whole series"

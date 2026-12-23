@@ -19,6 +19,14 @@ namespace Maki.Core.Io;
 /// </summary>
 public static class NativeHeap
 {
+    /// <summary>A compacting collect that waits for finalizers to free native buffers, then <see cref="Trim"/>.</summary>
+    public static void CollectAndTrim()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        Trim();
+    }
+
     [DllImport("libc", EntryPoint = "malloc_trim")]
     private static extern int MallocTrim(nuint pad);
 

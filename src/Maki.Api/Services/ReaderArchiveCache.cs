@@ -39,7 +39,8 @@ public class ReaderArchiveCache(ILogger<ReaderArchiveCache> logger, TimeProvider
     /// </summary>
     public record ArchiveInfo(
         IReadOnlyList<string> Pages,
-        IReadOnlyList<(decimal Chapter, int PageIndex)> Boundaries);
+        IReadOnlyList<(decimal Chapter, int PageIndex)> Boundaries,
+        IReadOnlyList<PageEntry>? Entries = null);
 
     private sealed record Entry(long Size, string Path, ArchiveInfo Info)
     {
@@ -110,6 +111,28 @@ public class ReaderArchiveCache(ILogger<ReaderArchiveCache> logger, TimeProvider
     /// </summary>
     public async Task<Stream?> OpenPageAsync(string absolutePath, string entryName, CancellationToken ct)
     {
+        var now = Clock.GetTimestamp();
+        Interlocked.Exchange(ref _lastServed, now);
+        _lastRead[Path.GetFullPath(absolutePath)] = now;
+        return await OpenPageUnmarkedAsync(absolutePath, entryName, ct);
+    }
+
+    /// <summary>Whether a reader was served a page of the file within <paramref name="window"/>.</summary>
+    public bool ReadWithin(string absolutePath, TimeSpan window) =>
+        _lastRead.TryGetValue(Path.GetFullPath(absolutePath), out var at) && Clock.GetElapsedTime(at) < window;
+
+    /// <summary>How long since any reader was served a page, so background work can keep out of the way.</summary>
+    public TimeSpan SinceLastServed =>
+        Interlocked.Read(ref _lastServed) is var at and > 0 ? Clock.GetElapsedTime(at) : TimeSpan.MaxValue;
+
+    // shortcut: one mark per file read since startup; prune if libraries reach hundreds of thousands of files.
+    private readonly ConcurrentDictionary<string, long> _lastRead = new(StringComparer.Ordinal);
+    private long _lastServed;
+    private TimeProvider Clock => time ?? TimeProvider.System;
+
+    /// <summary><see cref="OpenPageAsync"/> for background work, so the file is not taken for one being read.</summary>
+    public async Task<Stream?> OpenPageUnmarkedAsync(string absolutePath, string entryName, CancellationToken ct)
+    {
         if (ComicFile.IsPdf(absolutePath))
         {
             return await CbzReader.OpenPageAsync(absolutePath, entryName, ct);
@@ -154,6 +177,7 @@ public class ReaderArchiveCache(ILogger<ReaderArchiveCache> logger, TimeProvider
     {
         Interlocked.Increment(ref _loads);
         List<string> pages;
+        List<PageEntry>? entries = null;
         if (ComicFile.IsPdf(absolutePath))
         {
             pages = CbzReader.PageNames(absolutePath);
@@ -162,7 +186,8 @@ public class ReaderArchiveCache(ILogger<ReaderArchiveCache> logger, TimeProvider
         {
             try
             {
-                pages = await _handles.PageNamesAsync(absolutePath, CancellationToken.None) ?? [];
+                entries = await _handles.PageEntriesAsync(absolutePath, CancellationToken.None) ?? [];
+                pages = entries.Select(e => e.Name).ToList();
             }
             catch (Exception e)
             {
@@ -186,7 +211,7 @@ public class ReaderArchiveCache(ILogger<ReaderArchiveCache> logger, TimeProvider
             }
         }
 
-        return new ArchiveInfo(pages, VolumeChapterScanner.BoundariesInNames(pages));
+        return new ArchiveInfo(pages, VolumeChapterScanner.BoundariesInNames(pages), entries);
     }
 
     /// <summary>Evicts the least recently used entries once over capacity.</summary>

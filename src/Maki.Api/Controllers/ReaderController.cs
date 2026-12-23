@@ -667,6 +667,76 @@ public class ReaderController(
         return PhysicalFile(cached, "image/jpeg");
     }
 
+    /// <summary>
+    /// The credit, recruitment and notice pages the reader leaves out of the chapter: whole pages at
+    /// its start and end, and how far down the first page it shows a banner fused into that page ends.
+    /// All zero when nothing repeats at the chapter's edges. The first search decodes the edges of up
+    /// to seven chapters, so the reader asks ahead while the previous chapter ends. The manifest's
+    /// <c>pageVersion</c> comes back too: the answer belongs to that file, and a replaced file needs its own.
+    /// </summary>
+    [HttpGet("chapter/{id:int}/credits")]
+    public async Task<IActionResult> Credits(int id, [FromServices] ReaderCreditsCache credits,
+        [FromServices] CreditStore store, CancellationToken ct)
+    {
+        var slice = await reader.SliceAsync(id, ct);
+        if (slice is null)
+        {
+            return this.NotFoundMessage(localizer, "error.reader.chapterNotReadable");
+        }
+
+        var found = CreditPages.None;
+        if (ReaderCreditsCache.Applies(slice))
+        {
+            found = await store.GetAsync(slice, ct) ?? await SearchCreditsAsync(slice, credits, ct);
+        }
+
+        return Ok(new
+        {
+            headPages = found.HeadPages, headOffset = found.HeadOffset, tailPages = found.TailPages, tailOffset = found.TailOffset,
+            pageVersion = PageVersion(slice.ChapterFileId, slice.ArchiveSize, slice.ArchivePath),
+        });
+    }
+
+    private async Task<CreditPages> SearchCreditsAsync(ReaderService.ChapterSlice slice, ReaderCreditsCache credits, CancellationToken ct)
+    {
+        var (before, after) = await reader.NearbySlicesAsync(
+            slice.Chapter, CreditDetector.References, ReaderCreditsCache.Usable, ct);
+        return await credits.FindAsync(slice, [.. before, .. after], ct);
+    }
+
+    /// <summary>
+    /// Starts the credit page search for a chapter the reader is likely to open next (the series
+    /// page's and Home's Continue), when the admin turned the background credit scan on, the series'
+    /// resolved settings hide credit pages, no answer is stored yet and no other warm-up is running, and
+    /// returns at once (202 when one started). The reader's own <see cref="Credits"/> request then finds
+    /// the answer ready or joins the run. The settings are resolved here because the client only
+    /// learns them from the manifest.
+    /// </summary>
+    [HttpPost("chapter/{id:int}/credits/warm")]
+    public async Task<IActionResult> WarmCredits(int id, [FromServices] ReaderCreditsCache credits,
+        [FromServices] CreditStore store, [FromServices] CreditScanWorker scan, CancellationToken ct)
+    {
+        if (!scan.Enabled)
+        {
+            return NoContent();
+        }
+
+        var slice = await reader.SliceAsync(id, ct);
+        if (slice is null || !ReaderCreditsCache.Applies(slice) || !(await profiles.ResolveAsync(slice.Series.Id, ct)).Prefs.HideCredits)
+        {
+            return NoContent();
+        }
+
+        if (await store.GetAsync(slice, ct) is not null)
+        {
+            return NoContent();
+        }
+
+        var (before, after) = await reader.NearbySlicesAsync(
+            slice.Chapter, CreditDetector.References, ReaderCreditsCache.Usable, ct);
+        return credits.Warm(slice, [.. before, .. after]) ? Accepted() : NoContent();
+    }
+
     [HttpPut("chapter/{id:int}/progress")]
     public async Task<IActionResult> SaveProgress(int id, [FromBody] SaveProgressRequest request,
         CancellationToken ct)
