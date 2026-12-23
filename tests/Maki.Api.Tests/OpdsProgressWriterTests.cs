@@ -54,13 +54,13 @@ public sealed class OpdsProgressWriterTests : IDisposable
             NullLogger<OpdsProgressWriter>.Instance);
     }
 
-    private int SeedChapter(string title = "Fetched")
+    private int SeedChapter(string title = "Fetched", int pages = Pages)
     {
         var seriesId = _db.SeedSeries(title);
         var path = Path.Combine(_root, $"{title}.cbz");
         using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
         {
-            for (var i = 1; i <= Pages; i++)
+            for (var i = 1; i <= pages; i++)
             {
                 using var stream = archive.CreateEntry($"{i:000}.jpg").Open();
                 stream.WriteByte(0xFF);
@@ -91,6 +91,25 @@ public sealed class OpdsProgressWriterTests : IDisposable
     {
         using var db = _db.NewContext();
         return db.ChapterProgress.IgnoreQueryFilters().AsNoTracking().SingleOrDefault(p => p.ChapterId == chapterId);
+    }
+
+    private void SeedUnreadMark(int userId, int chapterId)
+    {
+        var now = DateTime.UtcNow;
+        using var db = _db.NewContext(userId);
+        db.ChapterProgress.Add(new ChapterProgress
+        {
+            UserId = userId, SeriesId = SeriesOf(chapterId), ChapterId = chapterId,
+            Completed = false, Watched = false, PageIndex = 0, UnreadAt = now,
+            StartedAt = now, UpdatedAt = now,
+        });
+        db.SaveChanges();
+    }
+
+    private int SeriesOf(int chapterId)
+    {
+        using var db = _db.NewContext();
+        return db.Chapters.Single(c => c.Id == chapterId).SeriesId;
     }
 
     [Fact]

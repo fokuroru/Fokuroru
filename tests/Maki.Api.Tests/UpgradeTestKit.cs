@@ -81,6 +81,7 @@ internal sealed class UpgradeWorld : IDisposable
         Root = Path.Combine(Path.GetTempPath(), "maki-upgrade-" + Guid.NewGuid().ToString("N")[..8]);
         _priorEnv = Environment.GetEnvironmentVariable("MAKI_CONFIG_DIR");
         Environment.SetEnvironmentVariable("MAKI_CONFIG_DIR", Path.Combine(Root, "config"));
+        Paths = new AppPaths(Path.Combine(Root, "config"));
         Registry = new SourceRegistry([
             new FakeSource { Name = Agg, Kind = SourceKind.Aggregator, OnGetPages = c => AggPages(c) },
             new FakeSource
@@ -96,6 +97,7 @@ internal sealed class UpgradeWorld : IDisposable
     public TestDb Db { get; } = new();
     public FakeAppSettings Settings { get; } = new();
     public string Root { get; }
+    public AppPaths Paths { get; }
     public string Library => Path.Combine(Root, "library");
     public SourceRegistry Registry { get; }
     public DownloadQueueService Queue { get; }
