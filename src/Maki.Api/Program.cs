@@ -506,7 +506,6 @@ try
             client.DefaultRequestHeaders.Referrer = new Uri("https://mangataro.org/");
             client.Timeout = TimeSpan.FromSeconds(30);
         })
-        .ForSource("mangataro")
         .AddHttpMessageHandler(() => new RateLimitingHandler(mangaTaroLimiter))
         .AddHttpMessageHandler(() => new RateLimitDetectingHandler());
 
@@ -520,7 +519,6 @@ try
             client.DefaultRequestHeaders.Referrer = new Uri("https://www.voyce.me/");
             client.Timeout = TimeSpan.FromSeconds(30);
         })
-        .ForSource("voyceme")
         .AddHttpMessageHandler(() => new RateLimitingHandler(voyceMeLimiter))
         .AddHttpMessageHandler(() => new RateLimitDetectingHandler());
 
@@ -536,7 +534,6 @@ try
             client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", "birthDate=1990-01-01; adjustedBirthDate=1990-01-01");
             client.Timeout = TimeSpan.FromSeconds(30);
         })
-        .ForSource("tapas")
         .AddHttpMessageHandler(() => new RateLimitingHandler(tapasLimiter))
         .AddHttpMessageHandler(() => new RateLimitDetectingHandler());
 

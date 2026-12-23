@@ -199,7 +199,10 @@ public enum SourceCapabilities
     /// language": MANGA Plus publishes nine and declares this false, because each of them is a
     /// separate series id rather than a filter over one list.
     /// </summary>
-    SupportsLanguageFilter = 2
+    SupportsLanguageFilter = 2,
+
+    /// <summary>The chapter list includes paid or waiting chapters, marked <see cref="SourceChapter.Locked"/>.</summary>
+    ListsLockedChapters = 4
 }
 
 /// <summary>
@@ -254,7 +257,8 @@ public record SourceChapter(
     DateTime? ReleaseDate,
     string? Url = null,
     string? Group = null,
-    int? PageCount = null);
+    int? PageCount = null,
+    bool Locked = false);
 
 /// <summary>Resolved page list for a chapter.</summary>
 public record ChapterPages(IReadOnlyList<PageRequest> Pages);
