@@ -3728,3 +3728,7 @@ msgstr "Choose either to convert the files again or to set the series to Never, 
 #: src/Maki.Api/Controllers/PageConversionController.cs
 msgid "error.series.invalidPageConversion"
 msgstr "Page conversion must be Default, Never, Smallest, Compact, Balanced, High or Lossless"
+
+#: src/Maki.Api/Controllers/SeriesRequestsController.cs
+msgid "error.requests.noteTooLong"
+msgstr "A note can be at most {max} characters"

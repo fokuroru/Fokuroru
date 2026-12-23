@@ -5145,3 +5145,8 @@ msgstr ""
 #. English: Page conversion must be Default, Never, Smallest, Compact, Balanced, High or Lossless
 msgid "error.series.invalidPageConversion"
 msgstr ""
+
+#. English: A note can be at most {max} characters
+#: src/Maki.Api/Controllers/SeriesRequestsController.cs
+msgid "error.requests.noteTooLong"
+msgstr ""
