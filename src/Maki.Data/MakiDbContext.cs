@@ -96,6 +96,9 @@ public class MakiDbContext(DbContextOptions<MakiDbContext> options, DataScope? s
     public DbSet<PageConversionRule> PageConversionRules => Set<PageConversionRule>();
     public DbSet<PageConversionHistory> PageConversionHistory => Set<PageConversionHistory>();
     public DbSet<TorrentProposal> TorrentProposals => Set<TorrentProposal>();
+    public DbSet<WatermarkStamp> WatermarkStamps => Set<WatermarkStamp>();
+    public DbSet<WatermarkScan> WatermarkScans => Set<WatermarkScan>();
+    public DbSet<WatermarkLearning> WatermarkLearnings => Set<WatermarkLearning>();
 
     public override int SaveChanges()
     {
@@ -607,6 +610,29 @@ public class MakiDbContext(DbContextOptions<MakiDbContext> options, DataScope? s
                 UserRootFolders.Any(g => g.UserId == _scope.UserId && g.RootFolderId == r.RootFolderId));
             e.HasIndex(r => r.DeletedAtUtc);
             e.HasIndex(r => r.SeriesId);
+        });
+
+        modelBuilder.Entity<WatermarkStamp>(e =>
+        {
+            e.HasQueryFilter(w => _scope.Unrestricted || Series.Any(s => s.Id == w.SeriesId));
+            e.HasIndex(w => w.SeriesId);
+            e.HasOne<Series>().WithMany().HasForeignKey(w => w.SeriesId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WatermarkScan>(e =>
+        {
+            e.HasKey(w => w.ChapterFileId);
+            e.HasQueryFilter(w => _scope.Unrestricted || Series.Any(s => s.Id == w.SeriesId));
+            e.HasIndex(w => w.SeriesId);
+            e.HasOne<ChapterFile>().WithOne().HasForeignKey<WatermarkScan>(w => w.ChapterFileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Series>().WithMany().HasForeignKey(w => w.SeriesId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WatermarkLearning>(e =>
+        {
+            e.HasKey(w => w.SeriesId);
+            e.HasQueryFilter(w => _scope.Unrestricted || Series.Any(s => s.Id == w.SeriesId));
+            e.HasOne<Series>().WithOne().HasForeignKey<WatermarkLearning>(w => w.SeriesId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<TorrentProposal>(e =>

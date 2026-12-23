@@ -190,6 +190,7 @@ public class CbzLinkService(
         await db.SaveChangesAsync(ct);
         if (ordered.Count > 0)
         {
+            Watermarks.WatermarkScanWorker.Signal();
             kavitaScans.QueueScan(seriesDir, series.Id);
         }
 
@@ -436,6 +437,7 @@ public class CbzLinkService(
         await db.SaveChangesAsync(ct);
         if (updated > 0)
         {
+            Watermarks.WatermarkScanWorker.Signal();
             kavitaScans.QueueScan(Path.Combine(rootFolder.Path, series.FolderName), series.Id);
         }
 

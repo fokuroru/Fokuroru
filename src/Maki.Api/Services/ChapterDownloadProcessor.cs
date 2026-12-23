@@ -421,6 +421,7 @@ public class ChapterDownloadProcessor(
                 }
             }
 
+            Watermarks.WatermarkScanWorker.Signal();
             kavitaScans.QueueScan(Path.Combine(rootFolder.Path, series.FolderName), series.Id);
 
             TryDeleteDirectory(workingDir);
@@ -802,6 +803,7 @@ public class ChapterDownloadProcessor(
                 Url: $"/series/{series.Id}"), series.Id);
         }
 
+        Watermarks.WatermarkScanWorker.Signal();
         kavitaScans.QueueScan(Path.Combine(rootFolder.Path, series.FolderName), series.Id);
         TryDeleteDirectory(workingDir);
         logger.LogInformation("Upgraded {Series} {Chapter} from {From} to {To}",

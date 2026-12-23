@@ -79,7 +79,8 @@ public class ReaderController(
     ILogger<ReaderController> logger,
     ICurrentUser currentUser,
     KavitaUserResolver kavitaUser,
-    IAppSettings appSettings) : ControllerBase
+    IAppSettings appSettings,
+    Services.Watermarks.WatermarkPages? watermarks = null) : ControllerBase
 {
     private const int ThumbnailWidth = 200;
 
@@ -310,6 +311,8 @@ public class ReaderController(
         }
 
         var entry = slice.Pages[slice.StartPage + page];
+        var absIndex = slice.StartPage + page;
+        watermarks?.NoteServed();
 
         var etag = new EntityTagHeaderValue($"\"{PageVersion(slice.ChapterFileId, slice.ArchiveSize, slice.ArchivePath)}-{slice.StartPage + page}\"");
         if (Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Compare(etag, useStrongComparison: false)) == true)
@@ -336,12 +339,32 @@ public class ReaderController(
         }
 
         SetPageCacheControl(slice);
+        if (watermarks?.Applies(slice.ChapterFileId, slice.ArchiveSize, absIndex) == true)
+        {
+            byte[] original;
+            await using (stream)
+            {
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer, ct);
+                original = buffer.ToArray();
+            }
+
+            if (await watermarks.CleanAsync(slice.ChapterFileId, slice.ArchiveSize, absIndex, original, ct) is { } clean)
+            {
+                return File(clean, "image/webp", lastModified: null, entityTag: etag);
+            }
+
+            // Not cleaned after all, so this is not the page the ETag names; never let it be kept.
+            Response.Headers.CacheControl = "no-store";
+            return File(original, CbzReader.ContentType(entry));
+        }
+
         return File(stream, CbzReader.ContentType(entry), lastModified: null, entityTag: etag);
     }
 
     // The write time is in it because a reversed PDF keeps its byte size, so size alone would leave old pages cached.
-    private static string PageVersion(int chapterFileId, long archiveSize, string path) =>
-        $"{chapterFileId}-{archiveSize}-{System.IO.File.GetLastWriteTimeUtc(path).Ticks}";
+    private string PageVersion(int chapterFileId, long archiveSize, string path) =>
+        $"{chapterFileId}-{archiveSize}-{System.IO.File.GetLastWriteTimeUtc(path).Ticks}{watermarks?.Suffix(chapterFileId, archiveSize)}";
 
     /// <summary>
     /// Page URLs are the same before and after a re-download, so a year-long immutable response is
@@ -523,7 +546,7 @@ public class ReaderController(
             return NotFound();
         }
 
-        var etag = new EntityTagHeaderValue($"\"{key.ChapterFileId}-{key.ArchiveVersion}-{key.AbsIndex}-{key.Model}\"");
+        var etag = new EntityTagHeaderValue($"\"{key.ChapterFileId}-{key.ArchiveVersion}-{key.AbsIndex}-{key.Model}{watermarks?.Suffix(slice.ChapterFileId, slice.ArchiveSize)}\"");
         SetPageCacheControl(slice);
         if (Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Compare(etag, useStrongComparison: false)) == true)
         {

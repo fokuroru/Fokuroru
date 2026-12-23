@@ -26,6 +26,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Quartz;
 
+using Maki.Api.Services.Watermarks;
+
 namespace Maki.Api.Controllers;
 
 [ApiController]
@@ -125,6 +127,39 @@ public class SettingsController(
     /// <param name="Errors">Empty when both formats are saveable.</param>
     public record NamingPreviewResponse(
         string SeriesFolder, string ChapterFile, IReadOnlyList<string> Errors);
+    /// <summary>
+    /// Aggregator watermark removal: off unless an admin turns it on. With it, how many series have a
+    /// learned stamp and how many chapter files one was found in.
+    /// </summary>
+    public record WatermarkSettings(bool Enabled, int Series = 0, int Files = 0);
+
+    public record WatermarkSwitch(bool Enabled);
+
+    [HttpGet("watermarks")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> GetWatermarks(CancellationToken ct)
+    {
+        var enabled = await settings.GetAsync(SettingKeys.WatermarkRemoval, ct) == "true";
+        var series = await db.WatermarkStamps.IgnoreQueryFilters()
+            .Where(s => s.Version == WatermarkScanWorker.Version)
+            .Select(s => s.SeriesId)
+            .Distinct()
+            .CountAsync(ct);
+        var files = await db.WatermarkScans.IgnoreQueryFilters()
+            .CountAsync(r => r.Version == WatermarkScanWorker.Version && r.Hits != "", ct);
+        return Ok(new WatermarkSettings(enabled, series, files));
+    }
+
+    [HttpPut("watermarks")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> SetWatermarks([FromBody] WatermarkSwitch request,
+        [FromServices] WatermarkScanWorker worker, CancellationToken ct)
+    {
+        await settings.SetAsync(SettingKeys.WatermarkRemoval, request.Enabled ? "true" : "false", ct);
+        await worker.SetEnabledAsync(request.Enabled, ct);
+        return Ok(request);
+    }
+
     public record SetupStatus(bool Completed);
     /// <param name="ItemTimeoutMinutes">
     /// Wall-clock cap on one chapter download before the worker abandons it. 0 means no cap.

@@ -907,6 +907,10 @@ try
     builder.Services.AddScoped<PageConversionPlanService>();
     builder.Services.AddScoped<PageConversionUndoService>();
     builder.Services.AddSingleton<PageConversionWorker>();
+    builder.Services.AddSingleton<Maki.Api.Services.Watermarks.WatermarkPages>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<Maki.Api.Services.Watermarks.WatermarkPages>());
+    builder.Services.AddSingleton<Maki.Api.Services.Watermarks.WatermarkScanWorker>();
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<Maki.Api.Services.Watermarks.WatermarkScanWorker>());
     builder.Services.AddHostedService(sp => sp.GetRequiredService<PageConversionWorker>());
     builder.Services.AddScoped<UpgradeEvaluationService>();
     builder.Services.AddScoped<UpgradeProfileSeeder>();

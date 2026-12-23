@@ -943,4 +943,10 @@ public static class SettingKeys
     /// </para>
     /// </summary>
     public const string AuthOidcPermissionClaim = "auth.oidcpermissionclaim";
+
+    /// <summary>
+    /// "true" turns on aggregator watermark removal (Settings > Library > Watermarks, admin only). Pages are
+    /// cleaned as they are served and before they are upscaled; files on disk are never changed.
+    /// </summary>
+    public const string WatermarkRemoval = "library.watermarks.remove";
 }

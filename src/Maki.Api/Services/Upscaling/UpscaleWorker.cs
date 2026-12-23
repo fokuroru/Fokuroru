@@ -19,7 +19,8 @@ public sealed class UpscaleWorker(
     AppPaths paths,
     IAppSettings settings,
     EventBroadcaster broadcaster,
-    ILogger<UpscaleWorker> logger) : BackgroundService
+    ILogger<UpscaleWorker> logger,
+    Watermarks.WatermarkPages? watermarks = null) : BackgroundService
 {
     private static readonly TimeSpan IdleWait = TimeSpan.FromMinutes(1);
 
@@ -116,6 +117,12 @@ public sealed class UpscaleWorker(
             if (page is null)
             {
                 return (UpscaleOutcome.Skipped, UpscaleReasons.Unreadable);
+            }
+
+            if (watermarks?.Applies(job.Slice.ChapterFileId, job.Slice.ArchiveSize, job.Key.AbsIndex) == true)
+            {
+                page = await watermarks.CleanAsync(
+                    job.Slice.ChapterFileId, job.Slice.ArchiveSize, job.Key.AbsIndex, page, ct) ?? page;
             }
 
             var result = await upscaler.UpscaleAsync(page, job.Key.Model, ct);
