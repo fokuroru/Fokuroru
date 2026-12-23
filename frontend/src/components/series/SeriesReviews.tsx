@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Anchor, Button, Drawer, Group, Stack, Text, Title } from '@mantine/core'
-import { IconExternalLink, IconMessage2 } from '../../lib/icons'
+import { IconExternalLink, IconMessage2 } from '@tabler/icons-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useSeriesReviews, type ReviewIds } from '../../api/hooks'
 import { ReviewList } from '../discover/DiscoverReviews'

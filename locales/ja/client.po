@@ -979,6 +979,10 @@ msgstr "{label} - ページ{pageNumber}"
 msgid "{label} already has a file. Compare the two before deciding: importing this archive links it alongside the existing one, it does not replace it. To swap them, delete the file you do not want first."
 msgstr "{label}にはすでにファイルがあります。決める前に比較してください。このアーカイブをインポートすると既存ファイルと並んでリンクされ、置き換えにはなりません。入れ替えるには不要なファイルを先に削除してください。"
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "{label} didn't respond, so its reviews are missing for now."
+msgstr ""
+
 #: src/components/layout/PageLayoutEditor.tsx
 msgid "{label} hidden"
 msgstr ""
@@ -1051,6 +1055,10 @@ msgstr "{left, plural, other {残り # 件}} · 約{eta}"
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "{left, plural, one {Deleting in # day} other {Deleting in # days}}"
+msgstr ""
+
+#: src/components/discover/DiscoverReviews.tsx
+msgid "{likes, plural, one {# reader found this helpful} other {# readers found this helpful}}"
 msgstr ""
 
 #: src/pages/SeriesDetailPage.tsx
@@ -7465,6 +7473,10 @@ msgstr "フランス語"
 msgid "From"
 msgstr "開始"
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "From {label}"
+msgstr ""
+
 #: src/components/discover/PreviewChapterButton.tsx
 msgid "From {source}. You can keep browsing while it downloads."
 msgstr ""
@@ -7487,8 +7499,8 @@ msgstr "メタデータから"
 #: src/components/discover/DiscoverReviews.tsx
 #: src/components/series/SeriesReviews.tsx
 #, fuzzy
-msgid "From MyAnimeList"
-msgstr "MyAnimeListから"
+#~ msgid "From MyAnimeList"
+#~ msgstr "MyAnimeListから"
 
 #: src/pages/LibraryPage.tsx
 #, fuzzy
@@ -10280,8 +10292,8 @@ msgstr "MyAnimeList"
 
 #: src/components/discover/DiscoverReviews.tsx
 #, fuzzy
-msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-msgstr "MyAnimeListが応答しないため、現在表示できるレビューはありません。"
+#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
+#~ msgstr "MyAnimeListが応答しないため、現在表示できるレビューはありません。"
 
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
@@ -10875,8 +10887,8 @@ msgid "No results."
 msgstr "結果はありません。"
 
 #: src/components/series/SeriesReviews.tsx
-msgid "No reviews on MyAnimeList yet."
-msgstr ""
+#~ msgid "No reviews on MyAnimeList yet."
+#~ msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy
@@ -11021,6 +11033,10 @@ msgstr ""
 #, fuzzy
 msgid "Nobody by that name is credited in the local MangaBaka database."
 msgstr "ローカルMangaBakaデータベースにその名前でクレジットされている人はいません。"
+
+#: src/components/series/SeriesReviews.tsx
+msgid "Nobody has reviewed this yet."
+msgstr ""
 
 #: src/pages/SeriesDetailPage.tsx
 #, fuzzy
@@ -12838,6 +12854,10 @@ msgstr ""
 msgid "Queuing the chapter…"
 msgstr ""
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "Quick takes"
+msgstr ""
+
 #: src/components/releases/ReleaseOutlookSummary.tsx
 #, fuzzy
 msgid "Quiet for longer than its usual rhythm, so there is no estimate."
@@ -13036,6 +13056,10 @@ msgstr "Kavitaで読んだ"
 #, fuzzy
 msgid "Read manga elsewhere"
 msgstr "他の場所で読んだ"
+
+#: src/components/series/SeriesReviews.tsx
+msgid "Read more on AniList"
+msgstr ""
 
 #: src/components/series/SeriesReviews.tsx
 msgid "Read more on MyAnimeList"
@@ -14198,6 +14222,10 @@ msgstr "レビュー"
 msgid "Review archive"
 msgstr "アーカイブをレビュー"
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "Review by {author}"
+msgstr ""
+
 #: src/pages/HealthPage.tsx
 #, fuzzy
 msgid "Review every candidate before applying. Originals remain unchanged until approval."
@@ -14228,6 +14256,10 @@ msgstr "記録削除をレビュー"
 #, fuzzy
 msgid "Reviews"
 msgstr "レビュー"
+
+#: src/components/discover/DiscoverReviews.tsx
+msgid "Reviews couldn't be loaded right now."
+msgstr ""
 
 #: src/components/settings/AccountSection.tsx
 #, fuzzy

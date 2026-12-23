@@ -846,6 +846,10 @@ msgstr "{label} - page {pageNumber}"
 msgid "{label} already has a file. Compare the two before deciding: importing this archive links it alongside the existing one, it does not replace it. To swap them, delete the file you do not want first."
 msgstr "{label} already has a file. Compare the two before deciding: importing this archive links it alongside the existing one, it does not replace it. To swap them, delete the file you do not want first."
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "{label} didn't respond, so its reviews are missing for now."
+msgstr "{label} didn't respond, so its reviews are missing for now."
+
 #: src/components/layout/PageLayoutEditor.tsx
 msgid "{label} hidden"
 msgstr "{label} hidden"
@@ -909,6 +913,10 @@ msgstr "{left, plural, one {# left} other {# left}} · ~{eta}"
 #: src/pages/SeriesDetailPage.tsx
 msgid "{left, plural, one {Deleting in # day} other {Deleting in # days}}"
 msgstr "{left, plural, one {Deleting in # day} other {Deleting in # days}}"
+
+#: src/components/discover/DiscoverReviews.tsx
+msgid "{likes, plural, one {# reader found this helpful} other {# readers found this helpful}}"
+msgstr "{likes, plural, one {# reader found this helpful} other {# readers found this helpful}}"
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "{lineLabel} · click to collapse"
@@ -6366,6 +6374,10 @@ msgstr "French"
 msgid "From"
 msgstr "From"
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "From {label}"
+msgstr "From {label}"
+
 #: src/components/discover/PreviewChapterButton.tsx
 msgid "From {source}. You can keep browsing while it downloads."
 msgstr "From {source}. You can keep browsing while it downloads."
@@ -6384,8 +6396,8 @@ msgstr "From metadata"
 
 #: src/components/discover/DiscoverReviews.tsx
 #: src/components/series/SeriesReviews.tsx
-msgid "From MyAnimeList"
-msgstr "From MyAnimeList"
+#~ msgid "From MyAnimeList"
+#~ msgstr "From MyAnimeList"
 
 #: src/pages/LibraryPage.tsx
 msgid "From the metadata provider, not your own tags"
@@ -8759,8 +8771,8 @@ msgid "MyAnimeList"
 msgstr "MyAnimeList"
 
 #: src/components/discover/DiscoverReviews.tsx
-msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-msgstr "MyAnimeList didn't respond, so there are no reviews to show right now."
+#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
+#~ msgstr "MyAnimeList didn't respond, so there are no reviews to show right now."
 
 #: src/components/CatalogueFilters.tsx
 msgid "Mystery"
@@ -9267,8 +9279,8 @@ msgid "No results."
 msgstr "No results."
 
 #: src/components/series/SeriesReviews.tsx
-msgid "No reviews on MyAnimeList yet."
-msgstr "No reviews on MyAnimeList yet."
+#~ msgid "No reviews on MyAnimeList yet."
+#~ msgstr "No reviews on MyAnimeList yet."
 
 #: src/components/CatalogueRules.tsx
 msgid "No rules yet. Add one to require or rule out genres and tags. A series has to pass every rule."
@@ -9394,6 +9406,10 @@ msgstr "No zones, so a tap anywhere shows or hides the menu."
 #: src/pages/CreatorPage.tsx
 msgid "Nobody by that name is credited in the local MangaBaka database."
 msgstr "Nobody by that name is credited in the local MangaBaka database."
+
+#: src/components/series/SeriesReviews.tsx
+msgid "Nobody has reviewed this yet."
+msgstr "Nobody has reviewed this yet."
 
 #: src/pages/SeriesDetailPage.tsx
 msgid "none"
@@ -10957,6 +10973,10 @@ msgstr "Queued upgrade from {winnerSource}"
 msgid "Queuing the chapter…"
 msgstr "Queuing the chapter…"
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "Quick takes"
+msgstr "Quick takes"
+
 #: src/components/releases/ReleaseOutlookSummary.tsx
 msgid "Quiet for longer than its usual rhythm, so there is no estimate."
 msgstr "Quiet for longer than its usual rhythm, so there is no estimate."
@@ -11129,6 +11149,10 @@ msgstr "Read in Kavita"
 #: src/components/discover/RecommendationFeedbackMenu.tsx
 msgid "Read manga elsewhere"
 msgstr "Read manga elsewhere"
+
+#: src/components/series/SeriesReviews.tsx
+msgid "Read more on AniList"
+msgstr "Read more on AniList"
 
 #: src/components/series/SeriesReviews.tsx
 msgid "Read more on MyAnimeList"
@@ -12119,6 +12143,10 @@ msgstr "Review"
 msgid "Review archive"
 msgstr "Review archive"
 
+#: src/components/discover/DiscoverReviews.tsx
+msgid "Review by {author}"
+msgstr "Review by {author}"
+
 #: src/pages/HealthPage.tsx
 msgid "Review every candidate before applying. Originals remain unchanged until approval."
 msgstr "Review every candidate before applying. Originals remain unchanged until approval."
@@ -12143,6 +12171,10 @@ msgstr "Review record removal"
 #: src/components/series/SeriesReviews.tsx
 msgid "Reviews"
 msgstr "Reviews"
+
+#: src/components/discover/DiscoverReviews.tsx
+msgid "Reviews couldn't be loaded right now."
+msgstr "Reviews couldn't be loaded right now."
 
 #: src/components/settings/AccountSection.tsx
 msgid "Revoke"

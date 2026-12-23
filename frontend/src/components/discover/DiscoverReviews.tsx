@@ -1,5 +1,5 @@
-import { Anchor, Badge, Group, Skeleton, Spoiler, Stack, Text, ThemeIcon, Tooltip } from '@mantine/core'
-import { IconExternalLink, IconMessage2, IconStarFilled, IconThumbUp } from '../../lib/icons'
+import { Anchor, Badge, Group, Skeleton, Spoiler, Stack, Text, ThemeIcon, Title, Tooltip } from '@mantine/core'
+import { IconExternalLink, IconMessage2, IconStarFilled, IconThumbUp } from '@tabler/icons-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { plural } from '@lingui/core/macro'
 import {
@@ -13,7 +13,6 @@ import { formatDecimal, formatNumber } from '../../format'
 import { siteInfo } from '../../lib/metadataSites'
 import { MetadataSiteIcon } from '../MetadataSiteIcon'
 import { Panel } from '../ui/Panel'
-import { PanelTitle } from '../ui/PanelTitle'
 
 // The detail modal sits at 1000; its tooltips have to clear it.
 const TOOLTIP_Z = 1001
@@ -36,9 +35,10 @@ export function DiscoverReviews({ ids }: { ids: ReviewIds }) {
 
   return (
     <Panel>
-      <PanelTitle order={2} icon={IconMessage2}>
+      <Title order={2} size="h4">
+        <IconMessage2 size={16} aria-hidden />
         <Trans>Reviews</Trans>
-      </PanelTitle>
+      </Title>
 
       <ReviewList data={data} isLoading={isLoading} isError={isError} />
     </Panel>
