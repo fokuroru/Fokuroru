@@ -47,6 +47,8 @@ export interface ReaderPrefs {
   navigation: ReaderNavigation
   /** Animate vertical navigation's screen-sized steps instead of jumping. */
   smoothScroll: boolean
+  /** In Continuous, screen turns stop at the gaps between panels. */
+  adaptiveScroll: boolean
   /** Percent the page images are dimmed by; 0 leaves them untouched. */
   dim: number
   filter: ReaderFilter
@@ -132,6 +134,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   scale: 100,
   navigation: 'auto',
   smoothScroll: true,
+  adaptiveScroll: true,
   dim: 0,
   filter: 'none',
   keepAwake: true,

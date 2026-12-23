@@ -9,6 +9,7 @@ import { useCompareKey } from './compareHold'
 import { EnhanceScope, presetFor, useEnhanceEngine, type PageEnhance } from './enhanceRuntime'
 import { FULL_REGION } from './pageShape'
 import type { ServerEnhance } from './useServerEnhance'
+import { useStripGutters, type StripTracker } from './useStripGutters'
 
 const FIT_CLASS: Record<ReaderFit, string> = {
   width: 'reader-fit-width',
@@ -248,6 +249,8 @@ export default function ContinuousView({
   server = null,
   onStretched,
   onEnhanceRange,
+  tracker,
+  adaptiveScroll = false,
 }: {
   urls: string[]
   page: number
@@ -284,6 +287,9 @@ export default function ContinuousView({
    * `beyond` is how many of the next chapter's pages the window would reach past the last one.
    */
   onEnhanceRange?: (pages: number[], beyond: number) => void
+  /** Lends the parent the adaptive screen-turn planner while the strip is mounted. */
+  tracker?: StripTracker
+  adaptiveScroll?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const pages = useRef<(HTMLImageElement | null)[]>([])
@@ -302,6 +308,8 @@ export default function ContinuousView({
   // one of those would re-scroll to wherever the user just scrolled from.
   const pageRef = useRef(page)
   pageRef.current = page
+
+  useStripGutters(adaptiveScroll, tracker, container, pages, pageRef, urls)
 
   // Only the enhance range around the current page is enhanced; a page leaving it drops its canvas
   // and its cached result.

@@ -18,6 +18,7 @@ import ChapterBanner from './ChapterBanner'
 import ChapterEnd from './ChapterEnd'
 import ShortcutSheet from './ShortcutSheet'
 import ContinuousView from './ContinuousView'
+import type { StripTracker } from './useStripGutters'
 import PagedView from './PagedView'
 import PageStrip from './PageStrip'
 import ReaderToolbar from './ReaderToolbar'
@@ -515,6 +516,9 @@ export default function ReaderPage() {
     [measure],
   )
 
+  const stripTracker = useRef<StripTracker>({ framedTarget: null })
+  const turns = useRef<{ from: number; top: number; direction: 1 | -1 }[]>([])
+
   /** Scrolls the surface most of a screen; false when already at that edge, so the caller turns the page. */
   const scrollStep = useCallback(
     (direction: 1 | -1): boolean => {
@@ -523,14 +527,24 @@ export default function ReaderPage() {
       const room = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop
       if (room <= 2) return false
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      el.scrollBy({
-        // 85% leaves a strip of the previous screen in view, so the eye keeps its place.
-        top: direction * Math.min(room, el.clientHeight * 0.85),
-        behavior: prefs.smoothScroll && !reduceMotion ? 'smooth' : 'auto',
-      })
+      const from = el.scrollTop
+      // 85% leaves a strip of the previous screen in view, so the eye keeps its place.
+      let top = from + direction * Math.min(room, el.clientHeight * 0.85)
+      if (prefs.adaptiveScroll && prefs.mode === 'vertical') {
+        // Turning back right after an adaptive turn returns to where it started.
+        const last = turns.current.at(-1)
+        if (last && last.direction !== direction && Math.abs(last.top - from) <= 2) {
+          top = last.from
+          turns.current.pop()
+        } else {
+          top = stripTracker.current.framedTarget?.(from, direction, el.scrollHeight - el.clientHeight) ?? top
+          turns.current = [...turns.current.slice(-63), { from, top, direction }]
+        }
+      }
+      el.scrollTo({ top, behavior: prefs.smoothScroll && !reduceMotion ? 'smooth' : 'auto' })
       return true
     },
-    [prefs.smoothScroll],
+    [prefs.smoothScroll, prefs.adaptiveScroll, prefs.mode],
   )
 
   /** "Next" under vertical navigation: down through the page first, then on to the next one. */
@@ -890,6 +904,8 @@ export default function ReaderPage() {
               onPageChange={setPage}
               seekVersion={seekVersion}
               onPastEnd={continuousPastEnd}
+              tracker={stripTracker.current}
+              adaptiveScroll={prefs.adaptiveScroll}
               hasNext={manifest.nextChapterId != null}
               fit={prefs.fit}
               scale={prefs.scale}

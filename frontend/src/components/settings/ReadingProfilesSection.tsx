@@ -610,6 +610,13 @@ function ProfileEditor({
       />
       <Switch
         size="sm"
+        label={t`Adaptive scrolling`}
+        description={t`In Continuous, screen turns look for gaps between panels.`}
+        checked={prefs.adaptiveScroll}
+        onChange={(e) => set({ adaptiveScroll: e.currentTarget.checked })}
+      />
+      <Switch
+        size="sm"
         label={t`Advance to the next chapter at the end`}
         checked={prefs.autoNextChapter}
         onChange={(e) => set({ autoNextChapter: e.currentTarget.checked })}

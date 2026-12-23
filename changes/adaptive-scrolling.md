@@ -1,0 +1,1 @@
+- **Adaptive scrolling.** In Continuous mode, turning a screen by key or tap now stops at the gaps between panels. It is on by default and can be turned off per reading profile.

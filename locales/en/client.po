@@ -2081,6 +2081,10 @@ msgstr "Activity log"
 msgid "Adaptation"
 msgstr "Adaptation"
 
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "Adaptive scrolling"
+msgstr "Adaptive scrolling"
+
 #: src/components/discover/DiscoverLibraryRail.tsx
 #: src/components/TagManagerModal.tsx
 #: src/pages/LibraryPage.tsx
@@ -7109,6 +7113,10 @@ msgstr "Imported"
 #: src/components/ui/status.tsx
 msgid "Importing"
 msgstr "Importing"
+
+#: src/components/settings/ReadingProfilesSection.tsx
+msgid "In Continuous, screen turns look for gaps between panels."
+msgstr "In Continuous, screen turns look for gaps between panels."
 
 #: src/pages/SettingsPage.tsx
 msgid "In KOReader open Tools, Fokuroru, Quick connect, then approve the code it shows here."

@@ -99,7 +99,9 @@ public record ReaderPrefsSpec(
     /// one size: <c>stretch</c> it to the same shape, <c>enlarge</c> it and crop the sides, or
     /// <c>off</c> to show each page at its own shape.
     /// </summary>
-    string EvenPages = ReaderPrefsSpec.EvenStretch)
+    string EvenPages = ReaderPrefsSpec.EvenStretch,
+    /// <summary>In continuous mode, screen turns stop at the gaps between panels.</summary>
+    bool AdaptiveScroll = true)
 {
     public const string AlignCenter = "center";
     public const string EvenStretch = "stretch";
