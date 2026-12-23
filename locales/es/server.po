@@ -5211,3 +5211,13 @@ msgstr "Ese aviso de créditos ya no existe"
 #, fuzzy
 msgid "error.creditGroups.siteHasNoGroup"
 msgstr "Un anuncio del sitio no puede nombrar un grupo de publicación"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: Discover Weekly is ready
+msgid "inbox.discoverWeekly.title"
+msgstr ""
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: {count, plural, one {# new series} other {# new series}} picked for this week.
+msgid "inbox.discoverWeekly.body"
+msgstr ""

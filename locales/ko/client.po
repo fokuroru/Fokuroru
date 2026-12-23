@@ -4740,6 +4740,10 @@ msgstr ""
 msgid "Close Rewind"
 msgstr "Rewind 닫기"
 
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Close to your library"
+msgstr ""
+
 #: src/components/discover/DiscoverHero.tsx
 #, fuzzy
 msgid "Close to your reading in taste space"
@@ -6125,6 +6129,15 @@ msgstr "탐색"
 #, fuzzy
 msgid "Discover and offline search are available now."
 msgstr "탐색 및 오프라인 검색을 지금 사용할 수 있습니다."
+
+#: src/api/hooks.ts
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Discover Weekly"
+msgstr ""
+
+#: src/api/inbox.ts
+msgid "Discover Weekly is ready"
+msgstr ""
 
 #: src/pages/stats/sections/LibrarySection.tsx
 #, fuzzy
@@ -9980,6 +9993,10 @@ msgstr ""
 msgid "Matches by meaning, description, and vibe. Falls back to title search on instances with no recommendation index."
 msgstr "의미, 설명 및 분위기를 기준으로 일치 항목을 찾습니다. 추천 인덱스가 없는 인스턴스에서는 제목 검색으로 대체합니다."
 
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Matches your interest in {term}"
+msgstr ""
+
 #: src/pages/LibraryPage.tsx
 #, fuzzy
 msgid "Matching runs in the background, one series at a time, to keep the request rate at the sites sane."
@@ -12037,6 +12054,10 @@ msgstr ""
 msgid "Once a new series is matched, sample a few pages from three chapters on each linked source, so its first downloads already come from the best one. Downloads a little from every source for every series you add."
 msgstr ""
 
+#: src/api/inbox.ts
+msgid "Once a week, when new picks arrive. Never names the titles."
+msgstr ""
+
 #: src/components/settings/ProgressSection.tsx
 #, fuzzy
 msgid "One missed day a week is forgiven, and today never breaks a streak."
@@ -13455,6 +13476,10 @@ msgstr "나와 비슷한 독자도 이 항목을 추천함"
 
 #: src/components/ui/DiscoverRail.tsx
 msgid "Readers who finished {finished} also finished this"
+msgstr ""
+
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Readers with a similar shelf read it"
 msgstr ""
 
 #: src/components/ImportListsSection.tsx
@@ -18426,6 +18451,10 @@ msgstr ""
 
 #: src/components/ui/CoverCard.tsx
 msgid "Up to date: every wanted chapter read"
+msgstr ""
+
+#: src/components/discover/discoverSectionDefs.ts
+msgid "Up to five new series every Monday."
 msgstr ""
 
 #: src/pages/ActivityPage.tsx

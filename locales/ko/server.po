@@ -5211,3 +5211,13 @@ msgstr "그 크레딧 고지는 더 이상 없습니다"
 #, fuzzy
 msgid "error.creditGroups.siteHasNoGroup"
 msgstr "사이트 광고는 릴리스 그룹 이름을 지정할 수 없습니다"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: Discover Weekly is ready
+msgid "inbox.discoverWeekly.title"
+msgstr ""
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: {count, plural, one {# new series} other {# new series}} picked for this week.
+msgid "inbox.discoverWeekly.body"
+msgstr ""

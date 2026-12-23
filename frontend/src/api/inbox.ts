@@ -31,6 +31,7 @@ export type InboxEventType =
   | 'volumeUpgraded'
   | 'accountSecurity'
   | 'newRelatedWork'
+  | 'discoverWeekly'
 
 export type InboxLevel = 'info' | 'warning' | 'error'
 
@@ -100,7 +101,7 @@ export const INBOX_CATEGORIES: {
     label: msg`Library`,
     types: ['newChapterAvailable', 'smartDownloadQueued', 'sourceMatchFinished', 'importListFinished'],
   },
-  { id: 'discover', label: msg`Discover`, types: ['followedCreatorRelease', 'newRelatedWork'] },
+  { id: 'discover', label: msg`Discover`, types: ['followedCreatorRelease', 'newRelatedWork', 'discoverWeekly'] },
   {
     id: 'downloads',
     label: msg`Downloads`,
@@ -155,6 +156,7 @@ export const INBOX_TYPE_LABELS: Record<InboxEventType, MessageDescriptor> = {
   volumeUpgraded: msg`Volume upgraded`,
   accountSecurity: msg`Account security`,
   newRelatedWork: msg`New sequels and spin-offs`,
+  discoverWeekly: msg`Discover Weekly is ready`,
 }
 
 /**
@@ -170,6 +172,7 @@ export const INBOX_TYPE_DESCRIPTIONS: Partial<Record<InboxEventType, MessageDesc
   torrentProposalPending: msg`A torrent volume release could replace files in a series and is waiting for your decision.`,
   volumeUpgraded: msg`A volume release replaced several chapter files in a series.`,
   newRelatedWork: msg`When the catalogue lists a new work related to a series you read.`,
+  discoverWeekly: msg`Once a week, when new picks arrive. Never names the titles.`,
 }
 
 /** Only ever admin-visible, so the settings card hides these for everyone else. */

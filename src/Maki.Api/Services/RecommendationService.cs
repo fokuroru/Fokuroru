@@ -21,6 +21,16 @@ public record RecommendationsResult(
     string? PoolVersion = null,
     bool RestartRequired = false);
 
+/// <summary>One recommendation as Discover Weekly ranks it.</summary>
+public sealed record RankedRecommendationPick(
+    long SeriesId, IReadOnlyList<string> CandidateTags, bool CoRecommended, bool CoRead, bool TasteMatch,
+    int? FranchiseId, IReadOnlyList<long>? FeelSeedIds = null, IReadOnlyList<long>? CoReadSeedIds = null);
+
+internal sealed record RankedCandidates(
+    IReadOnlyList<RankedRecommendationPick> Picks,
+    IReadOnlyList<MangaBakaRecommendation> Related,
+    IReadOnlyList<MangaBakaRecommendation> Cards);
+
 /// <summary>
 /// Recommendation request. <see cref="SeedIds"/> are MangaBaka ids to base the picks on
 /// (empty = the whole library); the rest constrain candidates. Any owned series is always
@@ -101,6 +111,39 @@ public class RecommendationService(
 
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly RecommendationPoolCache _pools = new(CacheSlots, RailCacheSlots, CacheFor);
+
+    /// <summary>
+    /// The pool <see cref="GetAsync"/> pages through, whole and in order. Null when nothing matched.
+    /// shortcut: reads it page by page and has no per-title reason seeds, so Weekly names a theme or
+    /// "readers like you"; port upstream's ranked pools when the newer engine lands.
+    /// </summary>
+    internal async Task<RankedCandidates?> RankAsync(
+        RecommendationRequest request, ICurrentUser scope, CancellationToken ct,
+        PoolOrigin origin = PoolOrigin.Interactive)
+    {
+        var cards = new List<MangaBakaRecommendation>();
+        var page = await GetAsync(request with { Page = 0, Refresh = false, PoolVersion = null }, scope, ct, origin);
+        var related = page.Related;
+        cards.AddRange(page.Similar);
+        for (var next = 1; page.HasMore && next < PoolSize / PageSize; next++)
+        {
+            page = await GetAsync(request with { Page = next, Refresh = false, PoolVersion = null }, scope, ct, origin);
+            cards.AddRange(page.Similar);
+        }
+
+        var picks = cards
+            .Select(c => new RankedRecommendationPick(
+                CatalogueId(c), c.MatchedTags, c.CoRecommended, c.CoRead, c.TasteMatch, c.FranchiseId))
+            .ToList();
+        return picks.Count == 0 ? null : new RankedCandidates(picks, related, cards);
+    }
+
+    internal static IReadOnlyList<MangaBakaRecommendation> CardsFor(
+        RankedCandidates ranked, IReadOnlyList<RankedRecommendationPick> chosen)
+    {
+        var byId = ranked.Cards.GroupBy(CatalogueId).ToDictionary(g => g.Key, g => g.First());
+        return chosen.Select(c => byId.GetValueOrDefault(c.SeriesId)).OfType<MangaBakaRecommendation>().ToList();
+    }
 
     /// <param name="scope">
     /// The caller's data scope, applied to the child scope this opens. A singleton creating its own

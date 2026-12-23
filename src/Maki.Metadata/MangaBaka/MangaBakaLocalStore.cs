@@ -10,6 +10,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Maki.Metadata.MangaBaka;
 
+/// <summary>
+/// One shortlist entry's dump answer: the canonical work its stored id resolves to, that row's
+/// <c>state</c> (null when the chain ends on no row), and its card when the row is active, not a
+/// novel and within the caller's ceiling. <see cref="Type"/> and <see cref="HasAnime"/> describe the
+/// canonical row and are only set with the card.
+/// </summary>
+public sealed record MangaBakaShortlistRow(
+    long CanonicalId, string? State, MangaBakaRecommendation? Item, string? Type = null, bool HasAnime = false);
+
 /// <summary>What a title search found, and the spelling it had to fall back on to find it.</summary>
 /// <param name="CorrectedQuery">
 /// Non-null only when the query as typed found next to nothing and a respelling did better. The UI
@@ -2179,4 +2188,245 @@ public class MangaBakaLocalStore(
 
     private static int? GetInt(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetInt32(ordinal);
+
+    public virtual async Task<IReadOnlySet<long>> GetOwnedEditionIdsAsync(
+        IReadOnlyCollection<long> owned, IReadOnlyCollection<long> candidates, CancellationToken ct = default)
+    {
+        var found = new HashSet<long>();
+        if (owned.Count == 0 || candidates.Count == 0 || !File.Exists(options.DatabasePath))
+        {
+            return found;
+        }
+
+        var rows = new Dictionary<long, (string? Type, string Native, double? Chapters, string? RawRels)>();
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText =
+            "SELECT id, type, native_title, total_chapters, relationships_v2 FROM series " +
+            $"WHERE id IN ({string.Join(",", owned.Concat(candidates).Distinct())})";
+        using (var reader = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                var rawNative = GetString(reader, 2);
+                var native = StripWhiteSpace(rawNative);
+                var chapters = double.TryParse(GetString(reader, 3), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
+                    && double.IsFinite(n) ? n : (double?)null;
+                rows[reader.GetInt64(0)] = (GetString(reader, 1), native, chapters, GetString(reader, 4));
+            }
+        }
+
+        var ownedSet = owned.ToHashSet();
+        var ownedKeys = new HashSet<(string Type, string Native)>(OwnedKeyComparer.Instance);
+        var parsedAlts = new Dictionary<long, IReadOnlyList<long>>();
+        IReadOnlyList<long> AltsOf(long rowId, string? rawRels)
+        {
+            if (parsedAlts.TryGetValue(rowId, out var cached))
+            {
+                return cached;
+            }
+
+            var alts = rawRels is { Length: > 0 } && rawRels.Contains("alternative", StringComparison.OrdinalIgnoreCase)
+                ? FranchiseGraph.AlternativeTargets(rawRels)
+                : [];
+            parsedAlts[rowId] = alts;
+            return alts;
+        }
+
+        var reverseAlternatives = new Dictionary<long, List<long>>();
+        foreach (var other in ownedSet)
+        {
+            if (!rows.TryGetValue(other, out var mine) || mine.Native.Length < 2)
+            {
+                continue;
+            }
+
+            ownedKeys.Add((mine.Type ?? string.Empty, mine.Native));
+            var alts = AltsOf(other, mine.RawRels);
+            if (alts.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var target in alts)
+            {
+                if (!reverseAlternatives.TryGetValue(target, out var list))
+                {
+                    reverseAlternatives[target] = list = [];
+                }
+
+                list.Add(other);
+            }
+        }
+
+        if (ownedKeys.Count == 0)
+        {
+            return found;
+        }
+
+        foreach (var id in candidates)
+        {
+            if (ownedSet.Contains(id) || !rows.TryGetValue(id, out var pick) || pick.Native.Length < 2
+                || pick.Chapters is not double length
+                || !ownedKeys.Contains((pick.Type ?? string.Empty, pick.Native)))
+            {
+                continue;
+            }
+
+            var alts = AltsOf(id, pick.RawRels);
+            if (MatchesAny(alts, pick, length, ownedSet, rows)
+                || (reverseAlternatives.TryGetValue(id, out var linked) && MatchesAny(linked, pick, length, ownedSet, rows)))
+            {
+                found.Add(id);
+            }
+        }
+
+        return found;
+
+        static bool MatchesAny(
+            IReadOnlyList<long> others,
+            (string? Type, string Native, double? Chapters, string? RawRels) pick,
+            double length,
+            HashSet<long> ownedSet,
+            Dictionary<long, (string? Type, string Native, double? Chapters, string? RawRels)> rows)
+        {
+            foreach (var other in others)
+            {
+                if (ownedSet.Contains(other)
+                    && rows.TryGetValue(other, out var mine)
+                    && string.Equals(pick.Type, mine.Type, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(pick.Native, mine.Native, StringComparison.OrdinalIgnoreCase)
+                    && length <= (mine.Chapters ?? UnknownOwnedPilotChapters))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// What a shortlist needs for each stored id: the canonical work it now is and that work's card.
+    /// <para>
+    /// Two steps. Canonical ids are resolved with no ceiling (<see cref="ResolveChainsAsync"/>),
+    /// because a merged pointer row usually carries no rating of its own and a ceiling there would
+    /// drop every merged entry. Only then are the canonical rows hydrated, under the ceiling, in the
+    /// same shape as <see cref="GetByIdsAsync"/>, so a null rating is hidden under any ceiling.
+    /// </para>
+    /// <para>
+    /// An id whose chain ends on no row, a removed row or a novel comes back with a null
+    /// <see cref="MangaBakaShortlistRow.Item"/>. An id whose canonical row is active but above the
+    /// ceiling is left out of the result entirely. A null ceiling hydrates everything. Empty when
+    /// no dump is installed.
+    /// </para>
+    /// </summary>
+    public virtual async Task<IReadOnlyDictionary<long, MangaBakaShortlistRow>> GetShortlistRowsAsync(
+        IReadOnlyCollection<long> ids, IReadOnlyList<string>? contentRatings, CancellationToken ct = default)
+    {
+        var result = new Dictionary<long, MangaBakaShortlistRow>();
+        var wanted = ids.Where(id => id > 0).Distinct().Take(MaxInlineIds).ToList();
+        if (wanted.Count == 0 || !await IsAvailableAsync(ct))
+        {
+            return result;
+        }
+
+        using var conn = Open();
+        var chains = await ResolveChainsAsync(conn, wanted, ct);
+        var canonicalIds = chains.Values
+            .Where(r => r.State == "active" && r.Type != "novel")
+            .Select(r => r.Canonical).Distinct().ToList();
+        var items = canonicalIds.Count == 0
+            ? new Dictionary<long, MangaBakaRecommendation>()
+            : (await GetByIdsAsync(canonicalIds, contentRatings ?? ContentRating.All, ct))
+                .ToDictionary(r => long.Parse(r.ProviderId, CultureInfo.InvariantCulture));
+
+        var withAnime = new HashSet<long>();
+        if (items.Count > 0)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT id FROM series
+                WHERE id IN ({string.Join(",", items.Keys.Select(id => id.ToString(CultureInfo.InvariantCulture)))})
+                  AND (anime_start IS NOT NULL OR anime_end IS NOT NULL)
+                """;
+            using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                withAnime.Add(reader.GetInt64(0));
+            }
+        }
+
+        foreach (var id in wanted)
+        {
+            if (!chains.TryGetValue(id, out var row))
+            {
+                result[id] = new MangaBakaShortlistRow(id, null, null);
+            }
+            else if (row.State != "active" || row.Type == "novel")
+            {
+                result[id] = new MangaBakaShortlistRow(row.Canonical, row.State, null);
+            }
+            else if (items.TryGetValue(row.Canonical, out var item))
+            {
+                result[id] = new MangaBakaShortlistRow(
+                    row.Canonical, row.State, item, row.Type, withAnime.Contains(row.Canonical));
+            }
+        }
+
+        return result;
+    }
+
+    private sealed class OwnedKeyComparer : IEqualityComparer<(string Type, string Native)>
+    {
+        public static readonly OwnedKeyComparer Instance = new();
+
+        public bool Equals((string Type, string Native) x, (string Type, string Native) y) =>
+            string.Equals(x.Type, y.Type, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Native, y.Native, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Type, string Native) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Type),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Native));
+    }
+
+    private static string StripWhiteSpace(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var hasWs = false;
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (char.IsWhiteSpace(value[i]))
+            {
+                hasWs = true;
+                break;
+            }
+        }
+
+        if (!hasWs)
+        {
+            return value;
+        }
+
+        Span<char> scratch = value.Length <= 256 ? stackalloc char[value.Length] : new char[value.Length];
+        var len = 0;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if (!char.IsWhiteSpace(c))
+            {
+                scratch[len++] = c;
+            }
+        }
+
+        return new string(scratch[..len]);
+    }
+
+    /// <summary>The longest an owned pilot with no chapter count is taken to be.</summary>
+    public const int UnknownOwnedPilotChapters = 3;
 }

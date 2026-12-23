@@ -1,0 +1,1 @@
+- **Discover Weekly.** Up to five new series every Monday, chosen once and kept for the week, on Discover. An inbox notice can be turned on in Settings.

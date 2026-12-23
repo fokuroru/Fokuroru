@@ -206,6 +206,8 @@ public class HousekeepingJob(
 
         await PruneInboxAsync(ct);
 
+        await Maki.Api.Services.DiscoverWeeklyService.PruneSightingsAsync(db, DateTime.UtcNow, ct);
+
         // 0x10002: consider every table, not only the ones this pooled connection happened to query.
         await db.Database.ExecuteSqlRawAsync("PRAGMA optimize=0x10002;", ct);
         await db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);", ct);

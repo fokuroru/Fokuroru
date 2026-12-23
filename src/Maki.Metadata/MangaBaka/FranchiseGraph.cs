@@ -154,7 +154,7 @@ public static class FranchiseGraph
         }
     }
 
-    private static List<long> TypedTargets(string json)
+    private static List<long> TypedTargets(string json, Func<string, bool>? wanted = null)
     {
         var targets = new List<long>();
         try
@@ -170,7 +170,7 @@ public static class FranchiseGraph
                 if (edge.ValueKind == JsonValueKind.Object
                     && edge.TryGetProperty("relation_type", out var type)
                     && type.GetString() is { } relation
-                    && SameWork.Contains(relation)
+                    && (wanted?.Invoke(relation) ?? SameWork.Contains(relation))
                     && edge.TryGetProperty("to_series_id", out var to)
                     && to.TryGetInt64(out var target))
                 {
@@ -262,4 +262,8 @@ public static class FranchiseGraph
             }
         }
     }
+
+    /// <summary>The ids one row's typed blob names as an <c>alternative</c> version of it.</summary>
+    public static IReadOnlyList<long> AlternativeTargets(string? typed) =>
+        typed is null ? [] : TypedTargets(typed, kind => string.Equals(kind, "alternative", StringComparison.OrdinalIgnoreCase));
 }

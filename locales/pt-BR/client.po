@@ -4740,6 +4740,10 @@ msgstr ""
 msgid "Close Rewind"
 msgstr "Fechar Rewind"
 
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Close to your library"
+msgstr ""
+
 #: src/components/discover/DiscoverHero.tsx
 #, fuzzy
 msgid "Close to your reading in taste space"
@@ -6125,6 +6129,15 @@ msgstr "Descobrir"
 #, fuzzy
 msgid "Discover and offline search are available now."
 msgstr "Descobrir e a pesquisa offline estão disponíveis agora."
+
+#: src/api/hooks.ts
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Discover Weekly"
+msgstr ""
+
+#: src/api/inbox.ts
+msgid "Discover Weekly is ready"
+msgstr ""
 
 #: src/pages/stats/sections/LibrarySection.tsx
 #, fuzzy
@@ -9980,6 +9993,10 @@ msgstr ""
 msgid "Matches by meaning, description, and vibe. Falls back to title search on instances with no recommendation index."
 msgstr "Corresponde por significado, descrição e clima. Usa a pesquisa por título como alternativa em instâncias sem índice de recomendações."
 
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Matches your interest in {term}"
+msgstr ""
+
 #: src/pages/LibraryPage.tsx
 #, fuzzy
 msgid "Matching runs in the background, one series at a time, to keep the request rate at the sites sane."
@@ -12037,6 +12054,10 @@ msgstr ""
 msgid "Once a new series is matched, sample a few pages from three chapters on each linked source, so its first downloads already come from the best one. Downloads a little from every source for every series you add."
 msgstr ""
 
+#: src/api/inbox.ts
+msgid "Once a week, when new picks arrive. Never names the titles."
+msgstr ""
+
 #: src/components/settings/ProgressSection.tsx
 #, fuzzy
 msgid "One missed day a week is forgiven, and today never breaks a streak."
@@ -13455,6 +13476,10 @@ msgstr "Leitores como você também recomendaram isto"
 
 #: src/components/ui/DiscoverRail.tsx
 msgid "Readers who finished {finished} also finished this"
+msgstr ""
+
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Readers with a similar shelf read it"
 msgstr ""
 
 #: src/components/ImportListsSection.tsx
@@ -18426,6 +18451,10 @@ msgstr ""
 
 #: src/components/ui/CoverCard.tsx
 msgid "Up to date: every wanted chapter read"
+msgstr ""
+
+#: src/components/discover/discoverSectionDefs.ts
+msgid "Up to five new series every Monday."
 msgstr ""
 
 #: src/pages/ActivityPage.tsx

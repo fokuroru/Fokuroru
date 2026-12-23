@@ -133,6 +133,7 @@ fork, are not documented here.
 - Added MangaTaro, Voyce.me and Tapas as built-in sources.
 - Added AniList reviews and Kitsu reactions beside MyAnimeList reviews.
 - Added alerts for new sequels and spin-offs of series you read.
+- Added Discover Weekly: up to five new series every Monday.
 
 ## Complete commit list
 

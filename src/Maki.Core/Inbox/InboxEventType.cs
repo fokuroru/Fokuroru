@@ -48,6 +48,9 @@ public enum InboxEventType
 
     /// <summary>MangaBaka lists a new sequel, prequel, spin-off, side story or main story of a library series.</summary>
     NewRelatedWork = 27,
+
+    /// <summary>The reader's Discover Weekly picks for a new week are ready. Off unless turned on.</summary>
+    DiscoverWeekly = 29,
 }
 
 /// <summary>
@@ -92,7 +95,8 @@ public static class InboxEventTypes
     /// </para>
     /// </summary>
     public static bool DefaultsOff(InboxEventType type) =>
-        type is InboxEventType.SourceMatchFinished or InboxEventType.BackupFinished;
+        type is InboxEventType.SourceMatchFinished or InboxEventType.BackupFinished
+            or InboxEventType.DiscoverWeekly;
 
     /// <summary>The camelCase name a preference spec and the API use for a type.</summary>
     public static string Key(InboxEventType type)

@@ -101,7 +101,7 @@ const affectedKeys = [
   'recommendations', 'discover-recent-activity', 'discover-side-interests',
   'discover-cohort', 'discover-rails', 'discover-feed', 'discover-genres',
   'taste-insights', 'taste-profile', 'series-related', 'series-similar', 'home',
-  'anime-signals', 'custom-rail-items',
+  'anime-signals', 'custom-rail-items', 'discover-weekly',
 ]
 const outputKeys = [
   'recommendations', 'discover-recent-activity', 'discover-side-interests',

@@ -34,6 +34,9 @@ public class MakiDbContext(DbContextOptions<MakiDbContext> options, DataScope? s
     public DbSet<UserSetting> UserSettings => Set<UserSetting>();
     public DbSet<UserSeriesState> UserSeriesStates => Set<UserSeriesState>();
     public DbSet<RecommendationFeedback> RecommendationFeedback => Set<RecommendationFeedback>();
+    public DbSet<WeeklyIssue> WeeklyIssues => Set<WeeklyIssue>();
+    public DbSet<WeeklyPick> WeeklyPicks => Set<WeeklyPick>();
+    public DbSet<DiscoverySighting> DiscoverySightings => Set<DiscoverySighting>();
     public DbSet<RecommendationFeedbackEvent> RecommendationFeedbackEvents => Set<RecommendationFeedbackEvent>();
     public DbSet<RecommendationSignalOverride> RecommendationSignalOverrides => Set<RecommendationSignalOverride>();
     public DbSet<RecommendationProfileState> RecommendationProfileStates => Set<RecommendationProfileState>();
@@ -271,6 +274,30 @@ public class MakiDbContext(DbContextOptions<MakiDbContext> options, DataScope? s
         {
             e.Property(x => x.Revision).IsConcurrencyToken();
             e.HasIndex(x => new { x.UserId, x.Provider, x.ProviderId }).IsUnique();
+            e.HasOne<MakiUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => _scope.Unrestricted || x.UserId == _scope.UserId);
+        });
+        modelBuilder.Entity<WeeklyIssue>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.WeekStart }).IsUnique();
+            e.Property(x => x.Focus).HasMaxLength(200);
+            e.HasOne<MakiUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Picks).WithOne().HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => _scope.Unrestricted || x.UserId == _scope.UserId);
+        });
+        modelBuilder.Entity<WeeklyPick>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.WorkId }).IsUnique();
+            e.HasIndex(x => new { x.IssueId, x.Position }).IsUnique();
+            e.Property(x => x.ReasonKey).HasMaxLength(32);
+            e.Property(x => x.ReasonTerm).HasMaxLength(200);
+            e.HasOne<MakiUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => _scope.Unrestricted || x.UserId == _scope.UserId);
+        });
+        modelBuilder.Entity<DiscoverySighting>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.MangaBakaId });
+            e.HasIndex(x => x.LastSeenUtc);
             e.HasOne<MakiUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => _scope.Unrestricted || x.UserId == _scope.UserId);
         });

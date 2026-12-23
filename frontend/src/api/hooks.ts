@@ -1027,6 +1027,7 @@ export const HOME_HERO_DEFAULTS: Record<string, boolean> = { continue: true, jum
 export const DISCOVER_SECTIONS = [
   'hero',
   'taste',
+  'weekly',
   'recent',
   'following',
   'sideinterests',
@@ -1041,6 +1042,7 @@ export type DiscoverSectionKey = (typeof DISCOVER_SECTIONS)[number]
 export const DISCOVER_SECTION_LABELS: Record<DiscoverSectionKey, MessageDescriptor> = {
   hero: msg`Spotlight`,
   taste: msg`Your taste`,
+  weekly: msg`Discover Weekly`,
   recent: msg`Based on your recent activity`,
   following: msg`New from creators you follow`,
   sideinterests: msg`Side interests`,

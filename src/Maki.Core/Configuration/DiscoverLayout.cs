@@ -7,6 +7,9 @@ public static class DiscoverSections
 {
     public const string Hero = "hero";
     public const string Taste = "taste";
+    /// <summary>Up to five new series each week, kept until the next.</summary>
+    public const string Weekly = "weekly";
+
     public const string RecentActivity = "recent";
     public const string SideInterests = "sideinterests";
     public const string Cohort = "cohort";
@@ -18,7 +21,7 @@ public static class DiscoverSections
     public const string Genres = "genres";
 
     public static readonly string[] All =
-        [Hero, Taste, RecentActivity, Following, SideInterests, Cohort, Trending, Catalogue, Genres];
+        [Hero, Taste, Weekly, RecentActivity, Following, SideInterests, Cohort, Trending, Catalogue, Genres];
 }
 
 /// <summary>

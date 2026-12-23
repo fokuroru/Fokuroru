@@ -5211,3 +5211,13 @@ msgstr "Bu katkı bildirimi artık yok"
 #, fuzzy
 msgid "error.creditGroups.siteHasNoGroup"
 msgstr "Site reklamı bir yayın grubunun adını taşıyamaz"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: Discover Weekly is ready
+msgid "inbox.discoverWeekly.title"
+msgstr ""
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: {count, plural, one {# new series} other {# new series}} picked for this week.
+msgid "inbox.discoverWeekly.body"
+msgstr ""

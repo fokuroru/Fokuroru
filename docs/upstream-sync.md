@@ -12,7 +12,9 @@ Fork limits of these ports:
 - Naming a release group never renames files.
 - Sequel alerts do not skip shortlisted works (no shortlist here).
 
-Still to port: Discover Weekly, then the newer recommendation engine.
+Discover Weekly is ported onto the fork's current engine, with a small screen of its own: no earlier-weeks browser, seen tracking or Home placement.
+
+Still to port: the newer recommendation engine.
 
 ## 2026-12-23
 

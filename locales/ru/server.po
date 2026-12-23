@@ -5211,3 +5211,13 @@ msgstr "Этой пометки о титрах больше нет"
 #, fuzzy
 msgid "error.creditGroups.siteHasNoGroup"
 msgstr "Реклама сайта не может называть группу релиза"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: Discover Weekly is ready
+msgid "inbox.discoverWeekly.title"
+msgstr ""
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: {count, plural, one {# new series} other {# new series}} picked for this week.
+msgid "inbox.discoverWeekly.body"
+msgstr ""

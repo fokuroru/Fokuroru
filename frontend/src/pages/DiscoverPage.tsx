@@ -1,3 +1,4 @@
+import { DiscoverWeekly } from '../components/discover/DiscoverWeekly'
 // Loaded in the shell rather than the tab so it lands once, whichever tab opens first.
 import '@mantine/charts/styles.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1324,6 +1325,8 @@ function DiscoverBrowseTab({
       ) : null,
 
     taste: <DiscoverTasteStrip />,
+
+    weekly: <DiscoverWeekly enabled={on('weekly')} seriesIdFor={seriesIdFor} onOpen={setDetailItem} />,
 
     recent: recentRail ? (
       <div>

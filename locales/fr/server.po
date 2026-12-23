@@ -5211,3 +5211,13 @@ msgstr "Cette mention de crédit n'existe plus"
 #, fuzzy
 msgid "error.creditGroups.siteHasNoGroup"
 msgstr "Une publicité de site ne peut pas nommer un groupe de scantrad"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: Discover Weekly is ready
+msgid "inbox.discoverWeekly.title"
+msgstr ""
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+#. English: {count, plural, one {# new series} other {# new series}} picked for this week.
+msgid "inbox.discoverWeekly.body"
+msgstr ""

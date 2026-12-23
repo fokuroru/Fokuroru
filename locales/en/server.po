@@ -3773,3 +3773,11 @@ msgstr "That credit notice no longer exists"
 #: src/Maki.Api/Services/CreditGroupsService.cs
 msgid "error.creditGroups.siteHasNoGroup"
 msgstr "A site ad cannot name a release group"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+msgid "inbox.discoverWeekly.title"
+msgstr "Discover Weekly is ready"
+
+#: src/Maki.Api/Services/DiscoverWeeklyService.cs
+msgid "inbox.discoverWeekly.body"
+msgstr "{count, plural, one {# new series} other {# new series}} picked for this week."

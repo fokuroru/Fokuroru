@@ -4049,6 +4049,10 @@ msgstr "Close preview"
 msgid "Close Rewind"
 msgstr "Close Rewind"
 
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Close to your library"
+msgstr "Close to your library"
+
 #: src/components/discover/DiscoverHero.tsx
 msgid "Close to your reading in taste space"
 msgstr "Close to your reading in taste space"
@@ -5246,6 +5250,15 @@ msgstr "Discover"
 #: src/components/MetadataDumpProgress.tsx
 msgid "Discover and offline search are available now."
 msgstr "Discover and offline search are available now."
+
+#: src/api/hooks.ts
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Discover Weekly"
+msgstr "Discover Weekly"
+
+#: src/api/inbox.ts
+msgid "Discover Weekly is ready"
+msgstr "Discover Weekly is ready"
 
 #: src/pages/stats/sections/LibrarySection.tsx
 msgid "Disk used"
@@ -8538,6 +8551,10 @@ msgstr "Matched"
 msgid "Matches by meaning, description, and vibe. Falls back to title search on instances with no recommendation index."
 msgstr "Matches by meaning, description, and vibe. Falls back to title search on instances with no recommendation index."
 
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Matches your interest in {term}"
+msgstr "Matches your interest in {term}"
+
 #: src/pages/LibraryPage.tsx
 msgid "Matching runs in the background, one series at a time, to keep the request rate at the sites sane."
 msgstr "Matching runs in the background, one series at a time, to keep the request rate at the sites sane."
@@ -10296,6 +10313,10 @@ msgstr "Once a file's tier reaches this, upgrading stops (unless upgrade until s
 msgid "Once a new series is matched, sample a few pages from three chapters on each linked source, so its first downloads already come from the best one. Downloads a little from every source for every series you add."
 msgstr "Once a new series is matched, sample a few pages from three chapters on each linked source, so its first downloads already come from the best one. Downloads a little from every source for every series you add."
 
+#: src/api/inbox.ts
+msgid "Once a week, when new picks arrive. Never names the titles."
+msgstr "Once a week, when new picks arrive. Never names the titles."
+
 #: src/components/settings/ProgressSection.tsx
 msgid "One missed day a week is forgiven, and today never breaks a streak."
 msgstr "One missed day a week is forgiven, and today never breaks a streak."
@@ -11537,6 +11558,10 @@ msgstr "Readers like you also recommended this"
 #: src/components/ui/DiscoverRail.tsx
 msgid "Readers who finished {finished} also finished this"
 msgstr "Readers who finished {finished} also finished this"
+
+#: src/components/discover/DiscoverWeekly.tsx
+msgid "Readers with a similar shelf read it"
+msgstr "Readers with a similar shelf read it"
 
 #: src/components/ImportListsSection.tsx
 #: src/components/series/SeriesProgress.tsx
@@ -15790,6 +15815,10 @@ msgstr "Up to date: every chapter out so far read"
 #: src/components/ui/CoverCard.tsx
 msgid "Up to date: every wanted chapter read"
 msgstr "Up to date: every wanted chapter read"
+
+#: src/components/discover/discoverSectionDefs.ts
+msgid "Up to five new series every Monday."
+msgstr "Up to five new series every Monday."
 
 #: src/pages/ActivityPage.tsx
 msgid "Upcoming"
