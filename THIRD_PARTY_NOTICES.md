@@ -44,3 +44,7 @@ the release carries a `LICENSES.txt` with the full licence texts. The same texts
 ## PP-OCRv3 text models
 
 `src/Maki.Api/OcrModels` ships PaddleOCR detection and recognition models under the Apache License 2.0 (see the licence file beside them).
+
+## OpenCC character tables
+
+`src/Maki.Core/Text/OpenCC` holds the simplified and traditional Chinese character tables from [OpenCC](https://github.com/BYVoid/OpenCC), under the Apache License 2.0 (see `LICENSE.txt` beside them).
