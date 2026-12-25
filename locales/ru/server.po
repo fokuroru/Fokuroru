@@ -812,7 +812,7 @@ msgstr "Повторить можно только неудачные элеме
 #. English: Only torrent downloads are imported as files
 #, fuzzy
 msgid "error.queue.onlyTorrentImportable"
-msgstr "Файлами импортируются только торрент-загрузки"
+msgstr "Файлами импортируются только релизы целиком"
 
 #: src/Maki.Api/Controllers/QueueController.cs
 #. English: The resume time has already passed

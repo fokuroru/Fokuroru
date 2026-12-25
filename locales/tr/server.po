@@ -812,7 +812,7 @@ msgstr "Yalnızca başarısız öğeler yeniden denenebilir"
 #. English: Only torrent downloads are imported as files
 #, fuzzy
 msgid "error.queue.onlyTorrentImportable"
-msgstr "Yalnızca torrent indirmeleri dosya olarak içe aktarılır"
+msgstr "Yalnızca tam sürümler dosya olarak içe aktarılır"
 
 #: src/Maki.Api/Controllers/QueueController.cs
 #. English: The resume time has already passed
