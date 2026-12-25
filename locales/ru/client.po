@@ -770,7 +770,7 @@ msgstr ""
 #: src/components/releases/ReleaseOutlookSummary.tsx
 #, fuzzy
 msgid "{days, plural, one {Usually every day.} other {Usually every # days.}}"
-msgstr "{days, plural, one {Обычно каждый день.} few {Обычно каждые # дня.} many {Обычно каждые # дней.} other {Обычно каждые # дня.}}"
+msgstr "{days, plural, =1 {Обычно каждый день.} one {Обычно каждые # день.} few {Обычно каждые # дня.} many {Обычно каждые # дней.} other {Обычно каждые # дня.}}"
 
 #: src/pages/stats/sections/TasteSection.tsx
 #, fuzzy
@@ -827,7 +827,7 @@ msgstr "{emptied, plural, one {Удалить # файл} few {Удалить # 
 #: src/components/RelinkFilesModal.tsx
 #, fuzzy
 msgid "{emptied, plural, one {Keep that file} other {Keep those # files}}"
-msgstr "{emptied, plural, one {Оставить этот файл} few {Оставить # файла} many {Оставить # файлов} other {Оставить # файла}}"
+msgstr "{emptied, plural, =1 {Оставить этот файл} one {Оставить # файл} few {Оставить # файла} many {Оставить # файлов} other {Оставить # файла}}"
 
 #: src/pages/settings/ManageSourcesModal.tsx
 #, fuzzy
@@ -1681,7 +1681,7 @@ msgstr ""
 #: src/pages/discover/TasteTab.tsx
 #, fuzzy
 msgid "{timedChapters, plural, one {Pace is from {formattedTimed} timed chapter; only the built-in reader records time.} other {Pace is from {formattedTimed} timed chapters; only the built-in reader records time.}}"
-msgstr "{timedChapters, plural, one {Темп рассчитан по {formattedTimed} главе с таймером; время записывает только встроенная читалка.} few {Темп рассчитан по {formattedTimed} главам с таймером; время записывает только встроенные главы с таймером.} many {Темп рассчитан по {formattedTimed} главам с таймером; время записывает только встроенные главы с таймером.} other {Темп рассчитан по {formattedTimed} главе с таймером; время записывает только встроенная читалка.}}"
+msgstr "{timedChapters, plural, one {Темп рассчитан по {formattedTimed} главе с таймером; время записывает только встроенная читалка.} few {Темп рассчитан по {formattedTimed} главам с таймером; время записывает только встроенная читалка.} many {Темп рассчитан по {formattedTimed} главам с таймером; время записывает только встроенная читалка.} other {Темп рассчитан по {formattedTimed} главе с таймером; время записывает только встроенная читалка.}}"
 
 #: src/components/ConnectionSettingsCard.tsx
 #, fuzzy
@@ -16180,7 +16180,7 @@ msgstr ""
 #: src/pages/HealthPage.tsx
 #, fuzzy
 msgid "Sits in <0>{seriesTitle}</0> and parses to {chapterCount, plural, one {1 chapter} other {# chapters}} in it."
-msgstr "Находится в <0>{seriesTitle}</0> и разбирается как {chapterCount, plural, one {1 глава} few {# главы} many {# глав} other {# главы}}."
+msgstr "Находится в <0>{seriesTitle}</0> и разбирается как {chapterCount, plural, one {# глава} few {# главы} many {# глав} other {# главы}}."
 
 #: src/pages/HealthPage.tsx
 #, fuzzy
