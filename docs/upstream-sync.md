@@ -31,12 +31,14 @@ Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never
 - 978ea4050 (TypeScript 7): tooling only.
 
 ### Recommended hand ports
-- MangaWorld, Anime-Sama and Team-X moved to new sites and two rebuilt their pages; the fork still uses the old addresses: ec79f231c. Small to medium.
 - Page conversion leaves the chapter someone is reading alone: e322076cc, afda4b106, db873d6c1. Medium, the fork's conversion is a hand port.
 - Turning into the next chapter no longer cancels its queued upscales: 1e12ba662. Small.
 - The end screen stops asking for chapters already on disk: db27e75f8. Small.
 - Tracker matching prefers the exact title over one spaced differently: cc3f815e9. Small.
 - Health's moved-file search no longer fails past 32,766 missing files: 02740869a. Small.
+
+### Ported by hand after the check (branch `port/source-moves`)
+- ec79f231c: MangaWorld, Anime-Sama and Team-X follow their new sites. Checked on 2026-12-27 against the live sites: search, chapter lists and a page image from each.
 
 ### Backlog: larger features
 - Volume archives as downloads (a69800d3a, bd3a037e6, d68d0ef97, aa8d6df65). Large.
