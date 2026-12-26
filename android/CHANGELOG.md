@@ -4,6 +4,14 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.6.15 (94)
+- The app opens from its saved copy whatever the connection is like. A slow server gets 1.5 seconds, then the saved copy is shown and the page updates when the answer arrives. The web app's service worker, which made the app wait on the network over HTTPS, is no longer used inside the app.
+- A connection lost while the app fetches a new version of the web pages no longer breaks the saved ones.
+- Every page turn is stored on the device first, online too, so a chapter reopens where it was left and changing chapter never waits for the server. Offline, Home and Continue reading follow what was read on the device.
+- Reading is sent as soon as the server answers, also when it comes back while the app is open, and is kept until the server has it. Reading further on another device is not undone.
+- Saved chapters are topped up every few minutes while the server can be reached, for the reading rails and every other series with saved chapters. Downloads that failed are tried again, and downloads in the background no longer stop after a few pages.
+- "Save the next chapters automatically" is now 5 chapters unless it was set before.
+
 ## 0.6.14 (93)
 - Offline, tapping a series opens its saved copy straight in the reader at your last reading point, instead of trying to load the series page. It also kicks in when the phone has Wi-Fi but the server can't be reached.
 - Auto-download now saves the next chapters for every series on your reading rails, not just the first three.

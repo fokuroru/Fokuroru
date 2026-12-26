@@ -39,16 +39,30 @@ object SavedSeriesGroups {
     fun visible(groups: List<SavedSeries>): List<SavedSeries> = groups.filter { it.saved > 0 }
 
     /**
-     * The saved chapter to reopen a series at: the server's last known chapter when it is on the device,
-     * else the last one read here if unfinished, else the next unfinished saved chapter after it.
+     * The saved chapter to reopen a series at: the server's last known chapter when it is on the device and
+     * nothing was read here since the server said so ([knownAt]), else the last one read here if unfinished, else the next unfinished saved chapter after it.
      * shortcut: chapter ids stand in for reading order, which holds for chapters added in order.
      */
-    fun resumeChapter(rows: List<Download>, lastKnown: Int?): Int? {
+    fun resumeChapter(rows: List<Download>, lastKnown: Int?, knownAt: Long = Long.MAX_VALUE): Int? {
         val done = rows.filter { it.state == State.DONE }.sortedBy { it.chapterId }
-        if (lastKnown != null && done.any { it.chapterId == lastKnown }) return lastKnown
         val last = done.filter { it.readAt > 0 }.maxByOrNull { it.readAt }
+        if (lastKnown != null && done.any { it.chapterId == lastKnown } && (last?.readAt ?: 0) <= knownAt) return lastKnown
         if (last != null && !last.completed) return last.chapterId
         val after = last?.chapterId ?: Int.MIN_VALUE
         return done.firstOrNull { !it.completed && it.chapterId > after }?.chapterId
+    }
+
+    /** Where to go on reading when a saved chapter was read here after [since], which the server's list then does not show. */
+    fun continueChapter(rows: List<Download>, since: Long): Int? {
+        val last = rows.filter { it.state == State.DONE && it.readAt > since }.maxByOrNull { it.readAt } ?: return null
+        return resumeChapter(rows.filter { it.seriesId == last.seriesId }, null)
+    }
+
+    /** The chapter to start saving ahead from, for each series on the reading rails and each other series with chapters saved here. */
+    fun topUpFrom(rows: List<Download>, reading: List<ReadingItem>): List<Int> {
+        val listed = reading.distinctBy { it.seriesId }
+        val ids = listed.map { it.seriesId }.toSet()
+        val others = rows.filter { it.state == State.DONE && it.seriesId > 0 && it.seriesId !in ids }.groupBy { it.seriesId }.values
+        return listed.map { it.chapterId } + others.map { chapters -> resumeChapter(chapters, null) ?: chapters.maxOf { it.chapterId } }
     }
 }

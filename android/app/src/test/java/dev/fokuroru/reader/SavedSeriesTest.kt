@@ -1,6 +1,7 @@
 package dev.fokuroru.reader
 
 import dev.fokuroru.reader.data.Download
+import dev.fokuroru.reader.data.ReadingItem
 import dev.fokuroru.reader.data.SavedSeriesGroups
 import dev.fokuroru.reader.data.State
 import org.junit.Assert.assertEquals
@@ -87,5 +88,24 @@ class SavedSeriesTest {
         assertEquals(2, SavedSeriesGroups.resumeChapter(rows, 4))
         assertEquals(3, SavedSeriesGroups.resumeChapter(rows.map { if (it.chapterId == 3) it.copy(readAt = 9) else it }, null))
         assertEquals(null, SavedSeriesGroups.resumeChapter(rows.map { it.copy(completed = true) }, null))
+    }
+
+    @Test fun `reading done here after the server's list was made wins over that list`() {
+        val rows = listOf(row(1, 7, "S").copy(readAt = 50, completed = true), row(2, 7, "S").copy(readAt = 90, lastPage = 4), row(3, 7, "S"))
+        assertEquals(1, SavedSeriesGroups.resumeChapter(rows, 1, knownAt = 100))
+        assertEquals(2, SavedSeriesGroups.resumeChapter(rows, 1, knownAt = 80))
+        assertEquals(2, SavedSeriesGroups.continueChapter(rows, since = 80))
+        assertEquals(null, SavedSeriesGroups.continueChapter(rows, since = 90))
+    }
+
+    @Test fun `saving ahead covers the rails and every other series with chapters here`() {
+        fun reading(seriesId: Int, chapterId: Int) = ReadingItem(seriesId, "", null, chapterId, "", 0, 0, 0, true)
+        val rows = listOf(
+            row(1, 7, "Rail"),
+            row(10, 8, "Off the rail").copy(readAt = 5, completed = true), row(11, 8, "Off the rail"),
+            row(20, 9, "All read").copy(readAt = 5, completed = true),
+            row(30, 0, "", State.QUEUED), row(31, 6, "Nothing saved", State.FAILED),
+        )
+        assertEquals(listOf(2, 11, 20), SavedSeriesGroups.topUpFrom(rows, listOf(reading(7, 2), reading(7, 3))))
     }
 }

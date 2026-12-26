@@ -91,7 +91,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                             if (n % 4 == 0 || n == pageCount) {
                                 progress.withLock {
                                     store.pageDone(chapterId, n, bytes.get())
-                                    setForeground(foreground(title, n, pageCount))
+                                    // Android refuses this when the app is in the background; the download must go on without it.
+                                    runCatching { setForeground(foreground(title, n, pageCount)) }
                                     Events.downloadsChanged()
                                 }
                             }
@@ -105,7 +106,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Events.downloadsChanged()
             return Result.success()
         } catch (e: HttpStatusException) {
-            if (e.status == 404 || e.status == 410) {
+            if (e.gone) {
                 // The server no longer has this chapter, so there is nothing to wait for: drop it rather than
                 // leave a series listed with chapters that can never download.
                 store.delete(chapterId)
@@ -141,7 +142,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 throw e
             } catch (e: HttpStatusException) {
                 // A missing page will not appear on a second try.
-                if (e.status == 404 || e.status == 410) throw e
+                if (e.gone) throw e
                 last = e
                 kotlinx.coroutines.delay(800L * (it + 1))
             } catch (e: IOException) {

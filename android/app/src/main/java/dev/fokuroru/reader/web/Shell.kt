@@ -4,6 +4,7 @@ import android.content.Context
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceResponse
 import dev.fokuroru.reader.net.Api
+import dev.fokuroru.reader.net.HttpStatusException
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -49,15 +50,18 @@ class Shell(context: Context, private val api: Api) {
         )
     }
 
-    /** Re-reads the entry page and pulls in every file it can reach, so lazy routes work offline too. */
-    fun refresh() {
+    /**
+     * Re-reads the entry page and pulls in every file it can reach, so lazy routes work offline too. The new
+     * entry page replaces the old one only once all its files are here: a connection lost halfway must leave
+     * the build that works. Returns false when it has to be tried again.
+     */
+    fun refresh(): Boolean {
         val html = try {
             api.getText("/", json = false)
         } catch (_: IOException) {
-            return
+            return false
         }
-        if (!html.contains("<div id=\"root\"")) return
-        indexFile.writeText(html)
+        if (!html.contains("<div id=\"root\"")) return false
 
         val wanted = LinkedHashSet<String>()
         val queue = ArrayDeque(references(html, "/"))
@@ -68,16 +72,27 @@ class Shell(context: Context, private val api: Api) {
             if (!file.isFile) {
                 try {
                     api.download(path, file)
-                } catch (_: IOException) {
-                    continue
+                } catch (e: IOException) {
+                    // A name that only looks like a file is no reason to stay on the old build.
+                    if (e is HttpStatusException && e.status == 404) continue
+                    return false
                 }
             }
             if (path.endsWith(".js") || path.endsWith(".css")) {
                 references(file.readText(), path).filter { it !in wanted }.forEach(queue::addLast)
             }
         }
+        // The page on screen may still be the old build, so its files go only once the new one has been kept a while.
+        val unchanged = indexFile.isFile && indexFile.readText() == html
+        if (!unchanged) {
+            val part = File(dir, "index.html.part")
+            part.writeText(html)
+            part.renameTo(indexFile)
+            return true
+        }
         val keep = wanted.map { fileFor(it).name }.toSet() + indexFile.name
         dir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+        return true
     }
 
     private fun fileFor(path: String): File {

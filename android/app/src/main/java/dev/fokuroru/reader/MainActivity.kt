@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +17,8 @@ import android.view.View
 import android.widget.Toast
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -56,8 +60,10 @@ import dev.fokuroru.reader.web.Routes
 import dev.fokuroru.reader.web.WebBridge
 import dev.fokuroru.reader.work.ProgressSync
 import dev.fokuroru.reader.work.ReadingSync
-import dev.fokuroru.reader.work.SyncWorker
 import org.json.JSONObject
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
@@ -86,8 +92,31 @@ class MainActivity : AppCompatActivity() {
     private var unsubscribe: (() -> Unit)? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var swallowStylus = false
-    private var lastShellRefresh = 0L
-    private var lastSavedSync = 0L
+    @Volatile private var lastShellRefresh = 0L
+    @Volatile private var lastSavedSync = 0L
+    private val syncing = AtomicBoolean(false)
+    private var lastPageRefresh = 0L
+    private var pageRefreshPending = false
+    private var unsubscribeSynced: (() -> Unit)? = null
+
+    /** A server that comes back while the app stays open is noticed here; nothing else would ask. */
+    private val tick = object : Runnable {
+        override fun run() {
+            syncIfReachable()
+            web.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private val networkWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = changed()
+
+        override fun onLost(network: Network) = changed()
+
+        private fun changed() {
+            offline.forgetReachability()
+            syncIfReachable()
+        }
+    }
     private var loadedProfile = -1L
     private var offlineModeSeen = false
 
@@ -181,6 +210,9 @@ class MainActivity : AppCompatActivity() {
         unsubscribe = Events.onDownloadsChanged {
             web.evaluateJavascript("window.dispatchEvent(new Event('maki-native-downloads'))", null)
         }
+        unsubscribeSynced = Events.onSynced(::tellPageSynced)
+        web.postDelayed(tick, TICK_MS)
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkWatch)
     }
 
     override fun onResume() {
@@ -189,13 +221,6 @@ class MainActivity : AppCompatActivity() {
         if (prefs.offlineMode != offlineModeSeen) applyOfflineMode()
         applyChrome()
         pushLayout()
-        // Disk reads, so off the UI thread: resuming should not wait on them.
-        thread {
-            if (Store.get(this).pendingChapterIds().isNotEmpty()) ProgressSync.schedule(this)
-            if (prefs.serverUrl != null && System.currentTimeMillis() - ReadingSnapshot.load(this).updatedAt > STALE_MS) {
-                SyncWorker.syncNow(this)
-            }
-        }
         checkServer()
         web.onResume()
     }
@@ -217,6 +242,10 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         unsubscribe?.invoke()
         unsubscribe = null
+        unsubscribeSynced?.invoke()
+        unsubscribeSynced = null
+        web.removeCallbacks(tick)
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkWatch)
         super.onStop()
     }
 
@@ -336,6 +365,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // A service worker the web app installed earlier sits in front of the web view and would load pages from the network.
+        ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
+                try {
+                    val accept = request.requestHeaders.entries.firstOrNull { it.key.equals("Accept", true) }?.value.orEmpty()
+                    offline.intercept(request, navigation = accept.contains("text/html"))
+                } catch (_: Exception) {
+                    null
+                }
+        })
+
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView,
@@ -359,7 +399,7 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         if (now - lastShellRefresh < SHELL_REFRESH_MS) return
         lastShellRefresh = now
-        thread { runCatching { offline.refreshShell() } }
+        thread { if (!runCatching { offline.refreshShell() }.getOrDefault(false)) lastShellRefresh = 0L }
     }
 
     private fun wireOverlay() {
@@ -382,7 +422,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun newOffline() = Offline(this).also { o ->
-        o.onState = { runOnUiThread { updateBanner(it) } }
+        o.onState = { state ->
+            runOnUiThread {
+                updateBanner(state)
+                refreshPage()
+            }
+            if (state == ServerState.OK) syncIfReachable()
+        }
+        o.onStale = { runOnUiThread { refreshPage() } }
         // The page cannot find out who is signed in and nothing is saved to say: show the offline screen,
         // which points at the chapters on the device, instead of leaving a half-started page.
         o.onUnavailable = { runOnUiThread { offlineView.visibility = View.VISIBLE } }
@@ -440,12 +487,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Whenever the server answers, saved chapters get its read state and lose what it deleted; at most every few minutes. */
+    /** The page shows what was kept while the server was slow or away; have it ask again, at most every half minute. */
+    private fun refreshPage() {
+        if (pageRefreshPending) return
+        pageRefreshPending = true
+        val wait = lastPageRefresh + PAGE_REFRESH_MS - System.currentTimeMillis()
+        web.postDelayed({
+            pageRefreshPending = false
+            lastPageRefresh = System.currentTimeMillis()
+            tellPageSynced("[]")
+        }, wait.coerceIn(1_000L, PAGE_REFRESH_MS))
+    }
+
+    private fun tellPageSynced(unlocked: String) =
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('maki-native-synced',{detail:{unlocked:$unlocked}}))", null)
+
+    private fun syncIfReachable() {
+        thread { if (offline.probeState() == ServerState.OK) syncSaved() }
+    }
+
+    /** Whenever the server answers: send what was read here at once, and every few minutes do the full pass, downloads included. */
     private fun syncSaved() {
-        val now = System.currentTimeMillis()
-        if (now - lastSavedSync < SAVED_SYNC_MS) return
-        lastSavedSync = now
-        runCatching { ProgressSync.syncSaved(this) }
+        runCatching { if (Store.get(this).pendingChapterIds().isNotEmpty()) ProgressSync.flush(this) }
+        if (System.currentTimeMillis() - lastSavedSync < SAVED_SYNC_MS || !syncing.compareAndSet(false, true)) return
+        try {
+            if (runCatching { ReadingSync.run(this) }.getOrDefault(false)) lastSavedSync = System.currentTimeMillis()
+        } finally {
+            syncing.set(false)
+        }
     }
 
     private fun checkServer() {
@@ -489,6 +558,7 @@ class MainActivity : AppCompatActivity() {
         loadedProfile = now
         offline = newOffline()
         lastShellRefresh = 0L
+        lastSavedSync = 0L
         offlineView.visibility = View.GONE
         web.clearHistory()
         web.loadUrl("$base/")
@@ -500,10 +570,13 @@ class MainActivity : AppCompatActivity() {
         val action = intent?.action
         intent?.action = null
         if (action == ACTION_CONTINUE || action == ACTION_LATEST) {
-            // The saved list can be hours old, so ask the server first and fall back to it when offline.
+            // The saved list can be hours old, so ask the server first, but only for a moment.
+            val ask = FutureTask { ReadingSync.refreshSnapshot(this) }
+            thread { ask.run() }
             thread {
-                val fresh = runCatching { ReadingSync.refreshSnapshot(this) }.getOrNull() ?: ReadingSnapshot.load(this)
-                runOnUiThread { open(base, action, null, fresh) }
+                val fresh = runCatching { ask.get(CONTINUE_WAIT_MS, TimeUnit.MILLISECONDS) }.getOrNull() ?: ReadingSnapshot.load(this)
+                val here = if (action == ACTION_CONTINUE) SavedSeriesGroups.continueChapter(Store.get(this).all(), knownAt(fresh)) else null
+                runOnUiThread { if (here != null) web.loadUrl(base + Routes.reader(here)) else open(base, action, null, fresh) }
             }
             return
         }
@@ -524,6 +597,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Up to when the server's list can be believed: not at all while reading done here has not reached it. */
+    private fun knownAt(snapshot: ReadingSnapshot) = if (Store.get(this).pendingChapterIds().isEmpty()) snapshot.updatedAt else 0L
+
     /** A series page needs the server; offline, the saved chapters of that series open instead. */
     private fun openSavedSeries(url: String): Boolean {
         // Only when surely offline: a recent failed request is no reason to hijack a link the person tapped.
@@ -533,7 +609,8 @@ class MainActivity : AppCompatActivity() {
         val id = Regex("^/series/(\\d+)/?$").matchEntire(uri.path ?: return false)?.groupValues?.get(1)?.toIntOrNull() ?: return false
         val saved = Store.get(this).all().filter { it.seriesId == id }
         if (saved.isEmpty()) return false
-        val resume = SavedSeriesGroups.resumeChapter(saved, ReadingSnapshot.load(this).items.firstOrNull { it.seriesId == id }?.chapterId)
+        val snapshot = ReadingSnapshot.load(this)
+        val resume = SavedSeriesGroups.resumeChapter(saved, snapshot.items.firstOrNull { it.seriesId == id }?.chapterId, knownAt(snapshot))
         if (resume != null) {
             val target = "${prefs.serverUrl!!.trimEnd('/')}${Routes.reader(resume)}"
             // Drop the series page from history so Back does not bounce into the reader again.
@@ -815,7 +892,9 @@ class MainActivity : AppCompatActivity() {
         private const val TURN_PROBE = "window.__makiTurn === true"
         private const val LOGIN_PROBE =
             "!!document.querySelector('input[type=password]') && !document.querySelector('.app-navbar, .reader-root, .lite')"
-        private const val STALE_MS = 30 * 60 * 1000L
+        private const val TICK_MS = 60 * 1000L
+        private const val PAGE_REFRESH_MS = 30 * 1000L
+        private const val CONTINUE_WAIT_MS = 1_500L
         private const val SAVED_SYNC_MS = 5 * 60 * 1000L
         private const val SHELL_REFRESH_MS = 30 * 60 * 1000L
     }

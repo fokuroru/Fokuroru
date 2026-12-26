@@ -57,7 +57,7 @@ class Prefs(context: Context) {
 
     val wifiOnly get() = sp.getBoolean("wifi_only", true)
     val chargingOnly get() = sp.getBoolean("charging_only", false)
-    val autoDownloadNext get() = when (val v = sp.getString("auto_download_next", "0")) {
+    val autoDownloadNext get() = when (val v = sp.getString("auto_download_next", "5")) {
         "all" -> ALL_CHAPTERS
         else -> v?.toIntOrNull() ?: 0
     }

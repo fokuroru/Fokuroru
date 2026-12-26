@@ -1,6 +1,7 @@
 package dev.fokuroru.reader.web
 
 import dev.fokuroru.reader.data.Download
+import dev.fokuroru.reader.data.SavedSeriesGroups
 import dev.fokuroru.reader.data.State
 import dev.fokuroru.reader.data.Store
 import org.json.JSONArray
@@ -67,17 +68,17 @@ object OfflineHome {
         val jumpBackIn = JSONArray()
         val picks = saved.groupBy { it.seriesId }.values.mapNotNull { chapters ->
             val unread = chapters.filter { !it.completed }.sortedBy { it.chapterId }
-            val started = unread.filter { it.lastPage > 0 }.maxByOrNull { it.readAt }
-            val pick = started ?: unread.firstOrNull() ?: return@mapNotNull null
-            Triple(pick, unread.size, started != null)
-        }.sortedByDescending { it.first.readAt }
-        for ((pick, unread, started) in picks) {
+            val resume = SavedSeriesGroups.resumeChapter(chapters, null)
+            val pick = unread.firstOrNull { it.chapterId == resume } ?: unread.firstOrNull() ?: return@mapNotNull null
+            Triple(pick, unread.size, chapters.maxOf { it.readAt })
+        }.sortedByDescending { it.third }
+        for ((pick, unread, readAt) in picks) {
             val item = JSONObject()
                 .put("seriesId", pick.seriesId).put("seriesTitle", pick.seriesTitle).put("coverUrl", cover(pick.seriesId))
                 .put("chapterId", pick.chapterId).put("chapterLabel", pick.label)
                 .put("page", pick.lastPage).put("pageCount", pick.pageCount)
-                .put("lastReadAt", iso(pick.readAt)).put("unreadChapters", unread)
-            (if (started) continueReading else jumpBackIn).put(item)
+                .put("lastReadAt", iso(readAt)).put("unreadChapters", unread)
+            (if (pick.lastPage > 0) continueReading else jumpBackIn).put(item)
         }
         return JSONObject().put("continueReading", continueReading).put("jumpBackIn", jumpBackIn)
     }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import type { UnlockedAchievement } from '../api/reader'
 
 /**
  * What the Android app injects as `window.MakiNative`. Every method takes and returns primitives, so
@@ -51,14 +52,10 @@ export function isNetworkError(error: unknown): boolean {
   return error instanceof TypeError
 }
 
-/** The app already knows the server can't be reached, so a write need not wait for a request to time out. */
-export function nativeKnownOffline(): boolean {
-  return nativeApp()?.offline() === true
-}
-
 /**
- * Keeps a progress write the app can replay when the connection returns. True when the app took it.
- * Position and completion are idempotent on the server, so a replay of one that did land is harmless.
+ * Hands a progress write to the app, which stores it at once and sends it as soon as the server answers.
+ * Always used in the app, online too: a request left hanging on a poor connection held up the next
+ * chapter, and a saved chapter resumes from the app's own record. True when the app took it.
  */
 export function queueNativeProgress(
   chapterId: number,
@@ -71,6 +68,17 @@ export function queueNativeProgress(
   if (!native) return false
   native.queueProgress(chapterId, page, completed === true, Math.max(0, Math.round(seconds ?? 0)), final)
   return true
+}
+
+/**
+ * Runs when the page may be showing something older than the server has: reading sent, the server back,
+ * or an answer that came in after its saved copy was shown. The handler gets the achievements earned.
+ */
+export function onNativeSynced(handler: (unlocked: UnlockedAchievement[]) => void): () => void {
+  const listener = (event: Event) =>
+    handler((event as CustomEvent<{ unlocked?: UnlockedAchievement[] }>).detail?.unlocked ?? [])
+  window.addEventListener('maki-native-synced', listener)
+  return () => window.removeEventListener('maki-native-synced', listener)
 }
 
 let downloadsSnapshot: Map<number, NativeDownload> = new Map()

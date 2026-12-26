@@ -39,6 +39,7 @@ class ProgressMergeTest {
     fun orderComesFromTheTimestampNotTheId() {
         val merged = ProgressMerge.merge(listOf(row(5, 1, 8, at = 100), row(2, 1, 3, at = 200)))
         assertEquals(3, merged[0].page)
+        assertEquals(200L, merged[0].at)
     }
 
     @Test

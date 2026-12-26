@@ -36,7 +36,7 @@ object PreviewSync {
         val snapshot = try {
             api.getObject("/api/v1/preview/$id")
         } catch (e: HttpStatusException) {
-            if (e.status == 404) return false
+            if (e.gone) return false
             throw e
         }
         try {

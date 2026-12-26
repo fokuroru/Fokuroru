@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { flushProgress, saveProgress } from '../../api/reader'
 import type { UnlockedAchievement } from '../../api/reader'
+import { onNativeSynced } from '../../lib/nativeApp'
 import type { ReadingClock } from './useReadingClock'
 
 const DEBOUNCE_MS = 1500
@@ -43,6 +44,15 @@ export function useReaderProgress(
   unlockHandler.current = onUnlocked
 
   latest.current = { chapterId, page, complete }
+
+  // In the Android app the write is sent natively, so what it earned arrives as an event.
+  useEffect(
+    () =>
+      onNativeSynced((unlocked) => {
+        if (unlocked.length > 0) unlockHandler.current?.(unlocked)
+      }),
+    [],
+  )
 
   // Chained onto the previous send rather than tracked standalone: heartbeat and debounce saves
   // overlap, and tracking only the last one let an older, slower request land after a newer save

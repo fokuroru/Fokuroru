@@ -89,7 +89,7 @@ class Store private constructor(private val context: Context, val profileId: Lon
         }
         if (existing == null) {
             writableDatabase.insert("downloads", null, values)
-        } else {
+        } else if (existing.state == State.FAILED) {
             writableDatabase.update(
                 "downloads", ContentValues().apply { put("state", State.QUEUED); putNull("error") },
                 "chapter_id = ?", arrayOf(chapterId.toString()),
@@ -127,6 +127,8 @@ class Store private constructor(private val context: Context, val profileId: Lon
             put("state", State.DOWNLOADING)
         }
     }
+
+    fun updateManifest(chapterId: Int, manifest: String) = update(chapterId) { put("manifest", manifest) }
 
     fun pageDone(chapterId: Int, pagesDone: Int, bytes: Long) {
         update(chapterId) { put("pages_done", pagesDone); put("bytes", bytes) }

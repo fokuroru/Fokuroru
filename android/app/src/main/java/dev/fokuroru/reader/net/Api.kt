@@ -17,7 +17,8 @@ open class AuthExpiredException(message: String = "Signed out") : IOException(me
 /** A sign-in page from something in front of the server answered instead of the server. */
 class GatewayException(val location: String?) : AuthExpiredException("Server sign-in needed")
 
-class HttpStatusException(val status: Int) : IOException("HTTP $status")
+/** [gone]: the server itself said the thing does not exist. A proxy's own 404, while the server restarts, says nothing of the kind. */
+class HttpStatusException(val status: Int, val gone: Boolean = false) : IOException("HTTP $status")
 
 /**
  * The server's own web UI signs in with a session cookie that lives in the WebView's cookie jar.
@@ -72,7 +73,9 @@ class Api(context: Context) {
             throw HttpStatusException(status)
         }
         if (status == 401) throw AuthExpiredException()
-        if (status !in 200..299) throw HttpStatusException(status)
+        if (status !in 200..299) {
+            throw HttpStatusException(status, (status == 404 || status == 410) && conn.contentType?.contains("json", ignoreCase = true) == true)
+        }
         if (expectJson && conn.contentType?.contains("html", ignoreCase = true) == true) throw GatewayException(null)
         return conn
     }

@@ -18,6 +18,7 @@ data class MergedProgress(
     val seconds: Int,
     val final: Boolean,
     val ids: List<Long>,
+    val at: Long,
 )
 
 object ProgressMerge {
@@ -35,6 +36,7 @@ object ProgressMerge {
                     seconds = entries.sumOf { it.seconds }.coerceIn(0, MAX_SECONDS),
                     final = entries.any { it.final },
                     ids = entries.map { it.id },
+                    at = entries.last().at,
                 )
             }
 }

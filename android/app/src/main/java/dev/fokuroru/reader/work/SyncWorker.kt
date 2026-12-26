@@ -19,11 +19,14 @@ import dev.fokuroru.reader.data.AutoDelete
 import dev.fokuroru.reader.data.LatestItem
 import dev.fokuroru.reader.data.ReadingItem
 import dev.fokuroru.reader.data.ReadingSnapshot
+import dev.fokuroru.reader.data.SavedSeriesGroups
+import dev.fokuroru.reader.data.State
 import dev.fokuroru.reader.data.Store
 import dev.fokuroru.reader.net.Api
 import dev.fokuroru.reader.net.AuthExpiredException
 import dev.fokuroru.reader.net.GatewayException
 import dev.fokuroru.reader.widget.ReadingNowWidget
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -33,34 +36,40 @@ import java.util.concurrent.TimeUnit
  * chapters coming up, tell the user about new ones, and clear out what has been read.
  */
 object ReadingSync {
-    fun run(context: Context) {
+    /** Returns false when the server could not be asked, so the caller tries again soon. */
+    @Synchronized
+    fun run(context: Context): Boolean {
         val prefs = Prefs(context)
         val store = Store.get(context)
         val api = Api(context)
         val previous = ReadingSnapshot.load(context)
 
         ProgressSync.flush(context)
+        ProgressSync.prune(context)
+        ProgressSync.pull(context)
 
-        val snapshot = fetch(context, api, previous) ?: return
+        val snapshot = fetch(context, api, previous) ?: return false
         ReadingSnapshot.save(context, snapshot)
         snapshot.items.forEach { cacheCover(context, api, it) }
         ReadingNowWidget.updateAll(context)
 
         if (prefs.notifyNew) notifyNew(context, previous, snapshot)
 
-        val ahead = prefs.autoDownloadNext
-        if (ahead > 0) {
-            snapshot.items.distinctBy { it.seriesId }.forEach { item -> saveAhead(context, api, store, item.chapterId, ahead) }
-        }
-
-        syncPreviews(context, api, prefs)
-
-        ProgressSync.prune(context)
-        ProgressSync.pull(context)
+        topUp(context, api, store, snapshot, prefs.autoDownloadNext)
         if (prefs.deleteRead) {
             for (id in AutoDelete.plan(store.deletable(), prefs.keepLastRead)) store.delete(id)
         }
         Events.downloadsChanged()
+
+        syncPreviews(context, api, prefs)
+        return true
+    }
+
+    private fun topUp(context: Context, api: Api, store: Store, snapshot: ReadingSnapshot, ahead: Int) {
+        val rows = store.all()
+        // Downloads a poor connection gave up on. One still queued or running is left as it is.
+        rows.filter { it.state != State.DONE }.forEach { DownloadWorker.enqueue(context, it.chapterId) }
+        if (ahead > 0) SavedSeriesGroups.topUpFrom(rows, snapshot.items).forEach { saveAhead(context, api, store, it, ahead) }
     }
 
     /** Previews are many pages of art nobody asked for yet, so a metered connection waits for Wi-Fi when that is the setting. */
@@ -75,6 +84,7 @@ object ReadingSync {
 
     /** A fresh list for a shortcut or widget tap, or null when the server can't be asked. */
     fun refreshSnapshot(context: Context): ReadingSnapshot? {
+        ProgressSync.flush(context)
         val snapshot = fetch(context, Api(context), ReadingSnapshot.load(context)) ?: return null
         ReadingSnapshot.save(context, snapshot)
         ReadingNowWidget.updateAll(context)
@@ -110,7 +120,7 @@ object ReadingSync {
         null
     }
 
-    private fun toItem(o: org.json.JSONObject, inProgress: Boolean) = ReadingItem(
+    private fun toItem(o: JSONObject, inProgress: Boolean) = ReadingItem(
         seriesId = o.getInt("seriesId"),
         title = o.getString("seriesTitle"),
         coverUrl = if (o.isNull("coverUrl")) null else o.getString("coverUrl"),
@@ -149,13 +159,24 @@ object ReadingSync {
         while (id != null && left > 0) {
             if (!store.hasChapter(id)) DownloadWorker.enqueue(context, id)
             left--
-            id = try {
-                val manifest = api.getObject("/api/v1/reader/chapter/$id")
-                if (manifest.isNull("nextChapterId")) null else manifest.getInt("nextChapterId")
-            } catch (_: IOException) {
-                null
-            }
+            id = nextOf(api, store, id)
         }
+    }
+
+    /** The chapter after [id]: from its saved copy when that chapter is saved too, else from the server, whose answer the copy then keeps. */
+    private fun nextOf(api: Api, store: Store, id: Int): Int? {
+        val saved = store.get(id)?.takeIf { it.state == State.DONE }?.manifest?.let { JSONObject(it) }
+        saved?.optInt("nextChapterId", -1)?.takeIf { it > 0 && store.hasChapter(it) }?.let { return it }
+        val manifest = try {
+            api.getObject("/api/v1/reader/chapter/$id")
+        } catch (_: IOException) {
+            return null
+        }
+        if (saved != null) {
+            for (key in listOf("nextChapterId", "nextChapterLabel", "nextChapterNumber")) saved.put(key, manifest.opt(key) ?: JSONObject.NULL)
+            store.updateManifest(id, saved.toString())
+        }
+        return if (manifest.isNull("nextChapterId")) null else manifest.getInt("nextChapterId")
     }
 
     fun scaledCover(file: File, maxWidth: Int): Bitmap? {
@@ -171,8 +192,7 @@ object ReadingSync {
 
 class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result = try {
-        ReadingSync.run(applicationContext)
-        Result.success()
+        if (ReadingSync.run(applicationContext)) Result.success() else Result.retry()
     } catch (_: Exception) {
         Result.retry()
     }
