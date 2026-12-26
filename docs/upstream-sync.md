@@ -2,6 +2,56 @@
 
 Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never merged wholesale.
 
+## 2026-12-27
+
+- Upstream checked through `d046b604b` (v0.42.0, 2026-12-26). 308 new commits since `8f659278e`: 10 clean, 74 soft (nearly all upstream's own notes), 224 hard.
+- Merged 10 on branch `upstream-sync-2026-12-27`, plus a dependency update.
+
+### Merged
+- 9c62df5ca docs(reco): correct what the pool key rounds seed weights to
+- 9a9b4fe92 perf(discover): keep the score standings across a restart
+- 4330ce340 perf(ui): keep a page transition from restyling every element
+- 55b3b7f17 perf(discover): read scattered dump rows on several connections
+- 84947237a perf(data): read alternative titles without a JSON document
+- 35c2c3d11 perf(series): read other series' folders only when a file sits elsewhere
+- 7485b4375 perf(search): look titles up while the query model runs
+- 68de915bb i18n: show the number for Russian counts ending in 1
+- 342845c6e fix(i18n): correct outdated and wrong server translations
+- 50fdda6a4 perf(recommendations): find owned editions without reading every row
+
+50fdda6a4 was resolved by hand: it keeps the fork's parallel row reads and adds upstream's lookup of related titles first. The lookup table is written when a MangaBaka dump is installed, so an existing dump is read the old way until the next one. The two translation commits keep the fork's wording where both sides changed it.
+
+### Dependencies
+`npm audit fix` in place of 459df215c, which conflicts: vite, es-toolkit, react-router and others, lock file only. `npm audit` reports 0 advisories (7 before, 1 critical in the vite dev server).
+
+### Held back
+- 58818b5c7 (Discover Weekly picks in the reader's own order): does not compile against the fork's Discover Weekly.
+- 2abe3e26d, 811256e84, f79c4cc9d and the other soft commits: upstream's agent tests, notes and screenshots.
+- cf7394b78, 7e5e8d8c9: translations for features the fork lacks.
+- 978ea4050 (TypeScript 7): tooling only.
+
+### Recommended hand ports
+- MangaWorld, Anime-Sama and Team-X moved to new sites and two rebuilt their pages; the fork still uses the old addresses: ec79f231c. Small to medium.
+- Page conversion leaves the chapter someone is reading alone: e322076cc, afda4b106, db873d6c1. Medium, the fork's conversion is a hand port.
+- Turning into the next chapter no longer cancels its queued upscales: 1e12ba662. Small.
+- The end screen stops asking for chapters already on disk: db27e75f8. Small.
+- Tracker matching prefers the exact title over one spaced differently: cc3f815e9. Small.
+- Health's moved-file search no longer fails past 32,766 missing files: 02740869a. Small.
+
+### Backlog: larger features
+- Volume archives as downloads (a69800d3a, bd3a037e6, d68d0ef97, aa8d6df65). Large.
+- Reading progress import from connected trackers (89c02cc1f, b20203115). Medium to large.
+- Scheduled search for new sources (f503316b2, 5fb448281, 798e5f6bb). Medium to large.
+- Madokami source with login (362eeae0c and follow-ups). Medium.
+- Warning when the next chapter skips one (90f7e0cc6, deb7375e0). Medium.
+- Joining chapters that sources list only in parts (de6ce9286 and follow-ups). Medium.
+- Maki 2x Pro upscaling model (5e28d24c8, 72abf6a95). Medium.
+- Faster pages and library list (the `perf(ui)`, `perf(library)`, `perf(series)` group, about 35 commits). Take one area at a time.
+- New recommendation ranking (about 60 commits). Large, needs upstream's data files.
+
+### Test notes
+`SqliteFilesTests.An_abandoned_shm_is_deleted_and_the_rows_in_the_wal_survive` fails on macOS on `main` too. `UserSnapshotCacheTests.Disabled_user_is_rejected_on_the_next_request_after_the_admin_disables_it` failed once with every suite running at once, then passed alone and in a full rerun.
+
 ## 2026-12-23: feature ports (branch port/features)
 
 Ported: MangaTaro, Voyce.me and Tapas sources; AniList reviews and Kitsu reactions; new sequel and spin-off alerts; adaptive scrolling; credit page hiding and release groups.
