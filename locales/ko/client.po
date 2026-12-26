@@ -5618,6 +5618,10 @@ msgstr "사용자 지정"
 msgid "Customized"
 msgstr "사용자 지정됨"
 
+#: src/pages/HealthPage.tsx
+msgid "Cut pages"
+msgstr "잘린 페이지"
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Cutoff"
 msgstr ""
@@ -7674,12 +7678,6 @@ msgstr "페이지 파일명에서"
 #, fuzzy
 msgid "From metadata"
 msgstr "메타데이터에서"
-
-#: src/components/discover/DiscoverReviews.tsx
-#: src/components/series/SeriesReviews.tsx
-#, fuzzy
-#~ msgid "From MyAnimeList"
-#~ msgstr "MyAnimeList에서"
 
 #: src/pages/LibraryPage.tsx
 #, fuzzy
@@ -10546,11 +10544,6 @@ msgstr ""
 msgid "MyAnimeList"
 msgstr "MyAnimeList"
 
-#: src/components/discover/DiscoverReviews.tsx
-#, fuzzy
-#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-#~ msgstr "MyAnimeList가 응답하지 않아 지금은 표시할 리뷰가 없습니다."
-
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
 msgid "Mystery"
@@ -11181,10 +11174,6 @@ msgstr "아직 반복해서 찾은 작가가 없습니다"
 #, fuzzy
 msgid "No results."
 msgstr "결과 없음."
-
-#: src/components/series/SeriesReviews.tsx
-#~ msgid "No reviews on MyAnimeList yet."
-#~ msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy

@@ -4803,6 +4803,10 @@ msgstr "Customize"
 msgid "Customized"
 msgstr "Customized"
 
+#: src/pages/HealthPage.tsx
+msgid "Cut pages"
+msgstr "Cut pages"
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Cutoff"
 msgstr "Cutoff"
@@ -6572,11 +6576,6 @@ msgstr "From its pages"
 #: src/components/RelinkFilesModal.tsx
 msgid "From metadata"
 msgstr "From metadata"
-
-#: src/components/discover/DiscoverReviews.tsx
-#: src/components/series/SeriesReviews.tsx
-#~ msgid "From MyAnimeList"
-#~ msgstr "From MyAnimeList"
 
 #: src/pages/LibraryPage.tsx
 msgid "From the metadata provider, not your own tags"
@@ -9026,10 +9025,6 @@ msgstr "My rating"
 msgid "MyAnimeList"
 msgstr "MyAnimeList"
 
-#: src/components/discover/DiscoverReviews.tsx
-#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-#~ msgstr "MyAnimeList didn't respond, so there are no reviews to show right now."
-
 #: src/components/CatalogueFilters.tsx
 msgid "Mystery"
 msgstr "Mystery"
@@ -9573,10 +9568,6 @@ msgstr "No repeat creators yet"
 #: src/components/SourceMappingsSection.tsx
 msgid "No results."
 msgstr "No results."
-
-#: src/components/series/SeriesReviews.tsx
-#~ msgid "No reviews on MyAnimeList yet."
-#~ msgstr "No reviews on MyAnimeList yet."
 
 #: src/components/CatalogueRules.tsx
 msgid "No rules yet. Add one to require or rule out genres and tags. A series has to pass every rule."

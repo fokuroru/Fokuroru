@@ -1090,6 +1090,7 @@ try
     builder.Services.AddSingleton<ReadingProgressGate>();
     builder.Services.AddScoped<ReadingProgressService>();
     builder.Services.AddSingleton<ReaderArchiveCache>();
+    builder.Services.AddHostedService<PageJoinRepairService>();
     builder.Services.AddSingleton<KavitaProgressPusher>();
     // Singleton like the two Kavita services that use it: it opens its own scope per call, so it
     // can be reached from both the import's background task and the scrobble job.

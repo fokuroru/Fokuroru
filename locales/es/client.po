@@ -5618,6 +5618,10 @@ msgstr "Personalizar"
 msgid "Customized"
 msgstr "Personalizado"
 
+#: src/pages/HealthPage.tsx
+msgid "Cut pages"
+msgstr "Páginas cortadas"
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Cutoff"
 msgstr ""
@@ -7674,12 +7678,6 @@ msgstr "Por sus páginas"
 #, fuzzy
 msgid "From metadata"
 msgstr "Por los metadatos"
-
-#: src/components/discover/DiscoverReviews.tsx
-#: src/components/series/SeriesReviews.tsx
-#, fuzzy
-#~ msgid "From MyAnimeList"
-#~ msgstr "De MyAnimeList"
 
 #: src/pages/LibraryPage.tsx
 #, fuzzy
@@ -10546,11 +10544,6 @@ msgstr ""
 msgid "MyAnimeList"
 msgstr "MyAnimeList"
 
-#: src/components/discover/DiscoverReviews.tsx
-#, fuzzy
-#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-#~ msgstr "MyAnimeList no respondió, así que no hay reseñas que mostrar ahora mismo."
-
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
 msgid "Mystery"
@@ -11181,10 +11174,6 @@ msgstr "Aún no hay autores recurrentes"
 #, fuzzy
 msgid "No results."
 msgstr "Sin resultados."
-
-#: src/components/series/SeriesReviews.tsx
-#~ msgid "No reviews on MyAnimeList yet."
-#~ msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy

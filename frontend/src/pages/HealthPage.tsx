@@ -135,6 +135,7 @@ const FINDING_LABEL: Record<string, MessageDescriptor> = {
   corrupt: msg`Corrupt`,
   noPages: msg`No pages`,
   damagedImage: msg`Damaged image`,
+  cutPages: msg`Cut pages`,
   duplicate: msg`Duplicate`,
   unlinked: msg`Not linked`,
   sizeMismatch: msg`Size mismatch`,

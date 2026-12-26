@@ -88,7 +88,7 @@ public class CbzLinkService(
             var known = existing.TryGetValue(key, out var chapterFile);
             if (ComicFile.IsCbz(file) && (!known || chapterFile!.Size != new FileInfo(file).Length))
             {
-                RejoinSlicedPages(file);
+                await JoinCutPagesAsync(file, ct);
             }
 
             if (chapterFile is not null)
@@ -574,18 +574,18 @@ public class CbzLinkService(
         }
     }
 
-    private void RejoinSlicedPages(string path)
+    private async Task JoinCutPagesAsync(string path, CancellationToken ct)
     {
         try
         {
-            if (SliceRejoiner.TryRejoin(path))
+            if (await PageJoiner.JoinAsync(path, keepOriginal: true, ct) is not null)
             {
-                logger.LogInformation("Rejoined sliced pages in {File}; the original is kept as .bak", path);
+                logger.LogInformation("Joined cut pages in {File}; the original is kept as .bak", path);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Could not rejoin sliced pages in {File}", path);
+            logger.LogWarning(ex, "Could not join cut pages in {File}", path);
         }
     }
 

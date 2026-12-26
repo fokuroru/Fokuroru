@@ -293,7 +293,7 @@ public class HealthScanService(MakiDbContext db)
         // to hold, not whether those bytes are still good, so it never clears a finding that came
         // from reading them. A finding on bytes that have since changed is resolved regardless:
         // the version check above owns that.
-        var blind = analysis.Verified ? [] : new[] { "damagedImage", "corrupt", "duplicate" };
+        var blind = analysis.Verified ? [] : new[] { "damagedImage", "corrupt", "duplicate", "cutPages" };
         foreach (var old in existing.Where(x => x.Version != file.Version ||
                      (analysis.Status == "complete" && !blind.Contains(x.Kind) && !problems.Any(p => p.Kind == x.Kind))))
             old.State = "resolved";

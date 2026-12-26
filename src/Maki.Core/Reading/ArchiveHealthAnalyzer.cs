@@ -226,6 +226,8 @@ public static class ArchiveHealthAnalyzer
             result.Problems.AddRange(problems);
             result.Pages.AddRange(fingerprints);
             result.Pages.Sort((a, b) => NaturalFileNameComparer.Instance.Compare(a.Name, b.Name));
+            if (PageJoiner.LooksCut(result.Pages.Select(p => (p.Width, p.Height)).ToList()))
+                result.Problems.Add(new("cutPages", "warning", "health.finding.cutPages"));
             foreach (var key in incomplete.Distinct()) result = Partial(result, key);
             if (stopped != null) return Partial(result, stopped);
         }

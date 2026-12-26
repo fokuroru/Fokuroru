@@ -5618,6 +5618,10 @@ msgstr "自定义"
 msgid "Customized"
 msgstr "已自定义"
 
+#: src/pages/HealthPage.tsx
+msgid "Cut pages"
+msgstr "被切割的页面"
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Cutoff"
 msgstr ""
@@ -7674,12 +7678,6 @@ msgstr "根据压缩包内的页面文件名"
 #, fuzzy
 msgid "From metadata"
 msgstr "根据元数据"
-
-#: src/components/discover/DiscoverReviews.tsx
-#: src/components/series/SeriesReviews.tsx
-#, fuzzy
-#~ msgid "From MyAnimeList"
-#~ msgstr "来自 MyAnimeList"
 
 #: src/pages/LibraryPage.tsx
 #, fuzzy
@@ -10546,11 +10544,6 @@ msgstr ""
 msgid "MyAnimeList"
 msgstr "MyAnimeList"
 
-#: src/components/discover/DiscoverReviews.tsx
-#, fuzzy
-#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-#~ msgstr "MyAnimeList 没有响应，因此目前没有可显示的评论。"
-
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
 msgid "Mystery"
@@ -11181,10 +11174,6 @@ msgstr "尚无常看的创作者"
 #, fuzzy
 msgid "No results."
 msgstr "没有结果。"
-
-#: src/components/series/SeriesReviews.tsx
-#~ msgid "No reviews on MyAnimeList yet."
-#~ msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy

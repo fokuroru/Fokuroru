@@ -3952,6 +3952,11 @@ msgid "health.finding.analysisLimits"
 msgstr "Arşiv analiz sınırlarını aşıyor"
 
 #: src/Maki.Core/Reading/ArchiveHealthAnalyzer.cs
+#. English: Pages are cut into pieces
+msgid "health.finding.cutPages"
+msgstr "Sayfalar parçalara bölünmüş"
+
+#: src/Maki.Core/Reading/ArchiveHealthAnalyzer.cs
 #. English: Archive contains no reader pages
 #, fuzzy
 msgid "health.finding.noPages"

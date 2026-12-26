@@ -5618,6 +5618,10 @@ msgstr "Özelleştir"
 msgid "Customized"
 msgstr "Özelleştirildi"
 
+#: src/pages/HealthPage.tsx
+msgid "Cut pages"
+msgstr "Kesilmiş sayfalar"
+
 #: src/components/settings/UpgradeProfilesSection.tsx
 msgid "Cutoff"
 msgstr ""
@@ -7674,12 +7678,6 @@ msgstr "Sayfa adlarından"
 #, fuzzy
 msgid "From metadata"
 msgstr "Üst verilerden"
-
-#: src/components/discover/DiscoverReviews.tsx
-#: src/components/series/SeriesReviews.tsx
-#, fuzzy
-#~ msgid "From MyAnimeList"
-#~ msgstr "MyAnimeList'ten"
 
 #: src/pages/LibraryPage.tsx
 #, fuzzy
@@ -10546,11 +10544,6 @@ msgstr ""
 msgid "MyAnimeList"
 msgstr "MyAnimeList"
 
-#: src/components/discover/DiscoverReviews.tsx
-#, fuzzy
-#~ msgid "MyAnimeList didn't respond, so there are no reviews to show right now."
-#~ msgstr "MyAnimeList yanıt vermedi, bu yüzden şu anda gösterilecek bir değerlendirme yok."
-
 #: src/components/CatalogueFilters.tsx
 #, fuzzy
 msgid "Mystery"
@@ -11181,10 +11174,6 @@ msgstr "Henüz tekrar okuduğun içerik üreticisi yok"
 #, fuzzy
 msgid "No results."
 msgstr "Sonuç yok."
-
-#: src/components/series/SeriesReviews.tsx
-#~ msgid "No reviews on MyAnimeList yet."
-#~ msgstr ""
 
 #: src/components/CatalogueRules.tsx
 #, fuzzy
