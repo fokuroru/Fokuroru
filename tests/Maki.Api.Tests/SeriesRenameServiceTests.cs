@@ -488,6 +488,39 @@ public class SeriesRenameServiceTests : IDisposable
     /// that the user never asked to reorganise.
     /// </summary>
     [Fact]
+    public async Task Rename_onto_a_name_a_row_without_a_file_still_claims_drops_that_row()
+    {
+        var id = SeedSeries("Berserk", "Berserk (1989)", chapters: (24m, 3, "en"));
+        int stale, adopted;
+        using (var db = _db.NewContext())
+        {
+            // The file was swapped by hand for one with another name, and a relink adopted that one.
+            var old = db.ChapterFiles.Single();
+            stale = old.Id;
+            File.Move(Path.Combine(_root, old.RelativePath), Path.Combine(_root, "Berserk (1989)", "scan 24.cbz"));
+            var file = new ChapterFile
+            {
+                SeriesId = id, RelativePath = Path.Combine("Berserk (1989)", "scan 24.cbz"), Size = 3,
+                SourceName = "relink", DateAdded = DateTime.UtcNow
+            };
+            db.ChapterFiles.Add(file);
+            db.SaveChanges();
+            adopted = file.Id;
+            db.Chapters.Single().ChapterFileId = adopted;
+            db.SaveChanges();
+        }
+
+        await Service().TidyAfterScanAsync(id, CancellationToken.None);
+
+        using var check = _db.NewContext();
+        var row = Assert.Single(check.ChapterFiles);
+        Assert.Equal(adopted, row.Id);
+        Assert.NotEqual(stale, row.Id);
+        Assert.True(File.Exists(Path.Combine(_root, row.RelativePath)));
+        Assert.Equal(adopted, check.Chapters.Single().ChapterFileId);
+    }
+
+    [Fact]
     public async Task RenameFiles_names_only_the_listed_files_and_leaves_the_folder()
     {
         var id = SeedSeries("Berserk", "Berserk", chapters: (24m, 3, "en"));

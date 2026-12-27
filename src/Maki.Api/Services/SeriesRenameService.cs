@@ -3,6 +3,7 @@ using System.Text;
 using Maki.Api.Localization;
 using Maki.Core.Configuration;
 using Maki.Core.Entities;
+using Maki.Core.Paths;
 using Maki.Core.Reading;
 using Maki.Data;
 using Microsoft.EntityFrameworkCore;
@@ -450,6 +451,14 @@ public class SeriesRenameService(
             {
                 row.RelativePath = byId[row.Id];
             }
+
+            // A row whose own file is gone can still claim a name a file just took. Left in place it makes
+            // two rows of one file; its chapters read as missing, as after a rescan.
+            var taken = byId.Values.Where(to => System.IO.File.Exists(Path.Combine(root, to)))
+                .Select(LibraryPaths.ComparisonKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var others = await db.ChapterFiles
+                .Where(f => f.SeriesId == series.Id && !ids.Contains(f.Id)).ToListAsync(saveToken);
+            db.ChapterFiles.RemoveRange(others.Where(f => taken.Contains(LibraryPaths.ComparisonKey(f.RelativePath))));
         }
 
         try

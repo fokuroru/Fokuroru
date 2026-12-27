@@ -59,6 +59,10 @@ public class DuplicateFileService(
             .Select(f => (File: f, Path: LibraryPaths.Resolve(rootPath, f.RelativePath)))
             .Where(x => x.Path is not null && System.IO.File.Exists(x.Path) && ComicFile.IsComic(x.Path!)
                         && !ComicFile.IsPdf(x.Path!))
+            // Two rows of one file match page for page, and trashing the "copy" would take the only file.
+            .GroupBy(x => x.Path!, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() == 1)
+            .Select(g => g.Single())
             .ToList();
         if (resolved.Count < 2 || !WorthChecking(resolved.Select(x => (x.File, x.Path!)).ToList(), chapters))
         {

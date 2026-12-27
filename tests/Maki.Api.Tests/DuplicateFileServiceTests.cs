@@ -140,6 +140,42 @@ public class DuplicateFileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task One_file_with_two_rows_is_not_a_duplicate_of_itself()
+    {
+        const string folder = "Twin (2020)";
+        Cbz(folder, "Twin - Volume 5.cbz", Enumerable.Range(0, 24)
+            .Select(i => ($"Twin - c{(i / 8) + 1:000} (v05) - p{i:000}.png", 100 + i)), jpeg: false);
+        int seriesId;
+        using (var db = _db.NewContext())
+        {
+            var root = new RootFolder { Path = _root };
+            db.RootFolders.Add(root);
+            db.SaveChanges();
+            var series = new Series { Title = "Twin", SortTitle = "Twin", FolderName = folder, RootFolderId = root.Id };
+            db.Series.Add(series);
+            db.SaveChanges();
+            seriesId = series.Id;
+            var files = new[] { QualityTier.Unknown, QualityTier.Official }.Select(tier => new ChapterFile
+            {
+                SeriesId = seriesId, RelativePath = $"{folder}/Twin - Volume 5.cbz", DateAdded = DateTime.UtcNow, Tier = tier
+            }).ToList();
+            db.ChapterFiles.AddRange(files);
+            db.SaveChanges();
+            db.Chapters.AddRange(Enumerable.Range(1, 3).Select(n => new Chapter
+            {
+                SeriesId = seriesId, Number = n, Volume = 5, ChapterFileId = files[1].Id, PageCount = 8
+            }));
+            db.SaveChanges();
+        }
+
+        using var run = _db.NewContext();
+        var report = await Service(run).RunAsync(seriesId, apply: true, default);
+
+        Assert.Empty(report.Removals);
+        Assert.True(File.Exists(Path.Combine(_root, folder, "Twin - Volume 5.cbz")));
+    }
+
+    [Fact]
     public async Task A_series_with_nothing_volume_sized_is_left_alone_without_hashing_a_page()
     {
         const string folder = "Plain (2020)";
