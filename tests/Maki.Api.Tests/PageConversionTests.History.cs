@@ -142,11 +142,11 @@ public sealed partial class PageConversionTests
     }
 
     private (PageConversionUndoService Undo, KavitaScanService Kavita, PageConversionWorker Worker) Undo(MakiDbContext db,
-        Func<string, string, bool>? move = null)
+        Func<string, string, bool>? move = null, PageConversionWorker? worker = null)
     {
         var kavita = new KavitaScanService(new KavitaClient(new StubHttpClientFactory("{}")), _world.Settings,
             _world.Db.ScopeFactory(), NullLogger<KavitaScanService>.Instance);
-        var worker = new PageConversionWorker(_world.Db.ScopeFactory(), new SettingsService(_world.Db.ScopeFactory()),
+        worker ??= new PageConversionWorker(_world.Db.ScopeFactory(), new SettingsService(_world.Db.ScopeFactory()),
             NullLogger<PageConversionWorker>.Instance);
         return (new PageConversionUndoService(db, _world.Archives, kavita, worker, new PageConversionPlanService(db),
             new TestLocalizer(), NullLogger<PageConversionUndoService>.Instance) { MoveFile = move }, kavita, worker);

@@ -76,8 +76,8 @@ public sealed partial class PageConversionTests : IDisposable
     private PageConversionService Service(MakiDbContext db, Func<string, string, bool>? hardlink = null,
         Action<string, string>? moveOver = null,
         Func<string, string, PageConversionSettings, CancellationToken, Task<ArchiveConversionResult>>? converter = null,
-        Func<string, long?>? freeSpace = null, bool? copiesSource = null) =>
-        new(db, _world.Archives,
+        Func<string, long?>? freeSpace = null, bool? copiesSource = null, ReaderArchiveCache? archives = null) =>
+        new(db, archives ?? _world.Archives,
             new KavitaScanService(new KavitaClient(new StubHttpClientFactory("{}")), _world.Settings, _world.Db.ScopeFactory(),
                 NullLogger<KavitaScanService>.Instance),
             _world.Settings, NullLogger<PageConversionService>.Instance)
@@ -778,6 +778,170 @@ public sealed partial class PageConversionTests : IDisposable
         var snapshot = await worker.SnapshotAsync(CancellationToken.None);
         Assert.Equal(PageConversionPassState.Idle, snapshot.State);
         Assert.Equal((1, 1), (snapshot.Pass!.Converted, snapshot.Pass.Failed));
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public long Ticks { get; set; }
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Ticks;
+    }
+
+    private static async Task<ReaderArchiveCache> BeingReadAsync(string path, TimeProvider clock)
+    {
+        var archives = new ReaderArchiveCache(NullLogger<ReaderArchiveCache>.Instance, clock);
+        await using var page = await archives.OpenPageAsync(path, "001.jpg", CancellationToken.None);
+        return archives;
+    }
+
+    private PageConversionWorker PassWorker(ReaderArchiveCache archives, TimeSpan readingRetry = default)
+    {
+        var services = new ServiceCollection();
+        services.AddScoped(_ => _world.Db.NewContext());
+        services.AddScoped(sp => Service(sp.GetRequiredService<MakiDbContext>(), archives: archives));
+        return new PageConversionWorker(services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            new SettingsService(_world.Db.ScopeFactory()), NullLogger<PageConversionWorker>.Instance)
+        {
+            DelayBetweenFiles = TimeSpan.Zero, ReadingRetry = readingRetry
+        };
+    }
+
+    [Fact]
+    public async Task A_pass_leaves_a_file_being_read_and_finishes_with_it_once_the_reader_has_been_quiet()
+    {
+        EnableConversion();
+        var (_, open, path) = JpegChapter(1);
+        var (_, other, _) = JpegChapter(2);
+        var clock = new ManualClock();
+        var worker = PassWorker(await BeingReadAsync(path, clock));
+        var hash = Hash(path);
+        await worker.StartPassAsync(CancellationToken.None);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+
+        Assert.Equal(hash, Hash(path));
+        Assert.Null(Row(open).ConversionCheckedAtUtc);
+        Assert.NotNull(Row(other).ConversionCheckedAtUtc);
+        var waiting = await worker.SnapshotAsync(CancellationToken.None);
+        Assert.Equal(PageConversionPassState.Running, waiting.State);
+        Assert.Equal(0, waiting.Pass!.Failed);
+
+        clock.Ticks += PageConversionService.ReadingQuiet.Ticks + TimeSpan.TicksPerSecond;
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+
+        Assert.Equal("webp", Row(open).ImageFormat);
+        var done = await worker.SnapshotAsync(CancellationToken.None);
+        Assert.Equal(PageConversionPassState.Idle, done.State);
+        Assert.Equal(2, done.Pass!.Converted + done.Pass.Unchanged);
+    }
+
+    [Fact]
+    public async Task A_pass_waiting_for_a_reader_rests_until_its_retry_and_a_new_start_looks_at_everything()
+    {
+        EnableConversion();
+        var (_, open, path) = JpegChapter(1);
+        var worker = PassWorker(await BeingReadAsync(path, new ManualClock()), TimeSpan.FromHours(1));
+        await worker.StartPassAsync(CancellationToken.None);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+
+        var (_, added, _) = JpegChapter(2);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+        Assert.Null(Row(added).ConversionCheckedAtUtc);
+
+        await worker.StartPassAsync(CancellationToken.None);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+        Assert.NotNull(Row(added).ConversionCheckedAtUtc);
+        Assert.Null(Row(open).ConversionCheckedAtUtc);
+    }
+
+    [Fact]
+    public async Task A_file_the_plan_leaves_alone_does_not_keep_the_pass_waiting_for_its_reader()
+    {
+        EnableConversion();
+        var (_, open, path) = JpegChapter(1);
+        using (var db = _world.Db.NewContext())
+        {
+            db.Series.Single(s => s.Id == _world.SeriesId).PageConversion = PageConversionOverride.Never;
+            db.SaveChanges();
+        }
+
+        var worker = PassWorker(await BeingReadAsync(path, new ManualClock()));
+        await worker.StartPassAsync(CancellationToken.None);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+
+        Assert.NotNull(Row(open).ConversionCheckedAtUtc);
+        Assert.Equal(PageConversionPassState.Idle, await worker.StateAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_reader_who_opens_a_file_while_it_is_converted_keeps_it()
+    {
+        var (_, fileId, path) = JpegChapter(1);
+        var archives = new ReaderArchiveCache(NullLogger<ReaderArchiveCache>.Instance, new ManualClock());
+        var hash = Hash(path);
+        using var db = _world.Db.NewContext();
+        var result = await Service(db, archives: archives, converter: (source, target, settings, ct) =>
+        {
+            archives.EnhancedPageServed(path);
+            return ArchivePageConverter.ConvertAsync(source, target, settings, ct);
+        }).ConvertAsync(fileId, Webp, CancellationToken.None);
+
+        Assert.True(result.Reading);
+        Assert.Equal(hash, Hash(path));
+        Assert.Empty(TmpFiles());
+        Assert.Empty(TrashedOriginals());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_reader_who_opens_a_file_while_its_original_goes_to_the_trash_keeps_it(bool hardlinks)
+    {
+        var (_, fileId, path) = JpegChapter(1);
+        var archives = new ReaderArchiveCache(NullLogger<ReaderArchiveCache>.Instance, new ManualClock());
+        var hash = Hash(path);
+        var opened = false;
+        using var db = _world.Db.NewContext();
+        var result = await Service(db, archives: archives, hardlink: (source, target) =>
+        {
+            if (Path.GetFullPath(source) != Path.GetFullPath(path))
+            {
+                return FileLinker.TryHardlink(source, target);
+            }
+
+            opened = true;
+            archives.EnhancedPageServed(path);
+            return hardlinks && FileLinker.TryHardlink(source, target);
+        }).ConvertAsync(fileId, Webp, CancellationToken.None);
+
+        Assert.True(opened);
+        Assert.True(result.Reading);
+        Assert.Equal(hash, Hash(path));
+        Assert.Empty(TrashedOriginals());
+        Assert.Empty(TmpFiles());
+    }
+
+    [Fact]
+    public async Task Convert_again_reaches_its_files_while_the_pass_only_waits_for_a_reader()
+    {
+        EnableConversion();
+        var (_, again, _) = JpegChapter(1);
+        Assert.Equal(FileConversionStatus.Converted, (await ConvertAsync(again)).Status);
+        var (_, open, path) = JpegChapter(2);
+        var worker = PassWorker(await BeingReadAsync(path, new ManualClock()), TimeSpan.FromHours(1));
+        await worker.StartPassAsync(CancellationToken.None);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+
+        using (var db = _world.Db.NewContext())
+        {
+            var result = await Undo(db, worker: worker).Undo.UndoAsync(
+                _world.SeriesId, setNever: false, convertAgain: true, CancellationToken.None);
+            Assert.Equal(1, result!.Restored);
+        }
+
+        Assert.Equal("jpg", Row(again).ImageFormat);
+        Assert.False(await worker.RunPassAsync(CancellationToken.None));
+        Assert.Equal("webp", Row(again).ImageFormat);
+        Assert.Null(Row(open).ConversionCheckedAtUtc);
     }
 
     private sealed class FailingSave(int fileId) : SaveChangesInterceptor

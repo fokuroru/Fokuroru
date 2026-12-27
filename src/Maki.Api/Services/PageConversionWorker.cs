@@ -42,7 +42,8 @@ public sealed record PageConversionPassTotals(
 /// priority: a short pause between files, and pages encoded through <c>ImageWorkGate</c> alongside the reader's own decodes. The
 /// pass is started and paused from the settings card; its state survives a restart, and a file is done
 /// once <see cref="ChapterFile.ConversionCheckedAtUtc"/> is set, so a resumed pass picks up where it
-/// stopped. A file that is busy or unreadable is passed over until the next pass.
+/// stopped. A file someone is reading is tried again at the end of the pass, which only finishes after it.
+/// One that is otherwise busy or unreadable is passed over until the next pass.
 /// </summary>
 public class PageConversionWorker(
     IServiceScopeFactory scopes, IAppSettings settings, ILogger<PageConversionWorker> logger) : BackgroundService
@@ -53,6 +54,15 @@ public class PageConversionWorker(
     private const int BatchSize = 20;
 
     internal TimeSpan DelayBetweenFiles { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How long a pass waits before it looks again at the files someone is reading.</summary>
+    internal TimeSpan ReadingRetry { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Files the running pass left alone because someone was reading them, all it still has to look at. Null
+    /// until it has been through the library. Only the pass's own loop touches it.
+    /// </summary>
+    private (int Generation, List<int> Files, DateTime RetryAt)? _beingRead;
 
     private readonly SemaphoreSlim _wake = new(0);
     private readonly Lock _sync = new();
@@ -155,10 +165,24 @@ public class PageConversionWorker(
     /// <summary>
     /// Runs until the library has nothing left to look at, or the pass is paused. True when a start or
     /// pause came in meanwhile: the run stopped after its current file, and a fresh one has to look again.
+    /// With only files left that someone is reading it returns too, and the pass goes on when they are due.
     /// </summary>
     internal async Task<bool> RunPassAsync(CancellationToken ct)
     {
         var generation = Volatile.Read(ref _generation);
+        List<int>? again = null;
+        if (_beingRead is { } left && left.Generation == generation)
+        {
+            if (DateTime.UtcNow < left.RetryAt)
+            {
+                return false;
+            }
+
+            again = left.Files;
+        }
+
+        _beingRead = null;
+        var reading = new List<int>();
         DateTime started;
         lock (_sync)
         {
@@ -187,7 +211,8 @@ public class PageConversionWorker(
                         await PageConversionOptions.LoadPlanAsync(db, ct), stopped.Value, ct);
                 }
 
-                var batch = await PendingQuery(db).Where(f => f.Id > lastId)
+                var pending = PendingQuery(db).Where(f => f.Id > lastId);
+                var batch = await (again is null ? pending : pending.Where(f => again.Contains(f.Id)))
                     .OrderBy(f => f.Id)
                     .Select(f => new
                     {
@@ -205,6 +230,12 @@ public class PageConversionWorker(
 
                 if (batch.Count == 0)
                 {
+                    if (reading.Count > 0)
+                    {
+                        _beingRead = (generation, reading, DateTime.UtcNow + ReadingRetry);
+                        return false;
+                    }
+
                     await FinishAsync(ct);
                     return false;
                 }
@@ -255,7 +286,15 @@ public class PageConversionWorker(
                         result = new FileConversion(FileConversionStatus.Failed);
                     }
 
-                    Count(result);
+                    if (result.Reading)
+                    {
+                        reading.Add(file.Id);
+                    }
+                    else
+                    {
+                        Count(result);
+                    }
+
                     if (Volatile.Read(ref _generation) != generation)
                     {
                         lock (_sync)

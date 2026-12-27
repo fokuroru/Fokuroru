@@ -596,7 +596,7 @@ public sealed class WatermarkScanWorker(
     {
         try
         {
-            await using var source = await archives.OpenPageAsync(slice.ArchivePath, slice.Pages[index], ct);
+            await using var source = await archives.OpenPageUnmarkedAsync(slice.ArchivePath, slice.Pages[index], ct);
             if (source is null)
             {
                 return null;

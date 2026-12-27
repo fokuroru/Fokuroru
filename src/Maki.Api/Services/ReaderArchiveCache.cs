@@ -117,6 +117,13 @@ public class ReaderArchiveCache(ILogger<ReaderArchiveCache> logger, TimeProvider
         return await OpenPageUnmarkedAsync(absolutePath, entryName, ct);
     }
 
+    /// <summary>
+    /// Counts the file as read for <see cref="ReadWithin"/> when a reader got one of its enhanced pages,
+    /// which come from the upscale cache without opening it.
+    /// </summary>
+    public void EnhancedPageServed(string absolutePath) =>
+        _lastRead[Path.GetFullPath(absolutePath)] = Clock.GetTimestamp();
+
     /// <summary>Whether a reader was served a page of the file within <paramref name="window"/>.</summary>
     public bool ReadWithin(string absolutePath, TimeSpan window) =>
         _lastRead.TryGetValue(Path.GetFullPath(absolutePath), out var at) && Clock.GetElapsedTime(at) < window;

@@ -316,6 +316,9 @@ public class ReaderService(
     public Task<Stream?> OpenPageAsync(ChapterSlice slice, string entryName, CancellationToken ct) =>
         archives.OpenPageAsync(slice.ArchivePath, entryName, ct);
 
+    /// <inheritdoc cref="ReaderArchiveCache.EnhancedPageServed"/>
+    public void EnhancedPageServed(PageSlice slice) => archives.EnhancedPageServed(slice.ArchivePath);
+
     /// <inheritdoc cref="OpenPageAsync(ChapterSlice, string, CancellationToken)"/>
     public Task<Stream?> OpenPageAsync(PageSlice slice, string entryName, CancellationToken ct) =>
         archives.OpenPageAsync(slice.ArchivePath, entryName, ct);

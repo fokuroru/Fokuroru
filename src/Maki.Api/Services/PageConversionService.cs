@@ -26,7 +26,9 @@ public enum FileConversionStatus
     Failed
 }
 
-public sealed record FileConversion(FileConversionStatus Status, long SavedBytes = 0, ArchiveConversionOutcome? Outcome = null);
+/// <param name="Reading">Busy because a reader has it open; a pass comes back to it.</param>
+public sealed record FileConversion(
+    FileConversionStatus Status, long SavedBytes = 0, ArchiveConversionOutcome? Outcome = null, bool Reading = false);
 
 /// <summary>What one pass works out once and reuses for every file.</summary>
 public sealed class PageConversionPassCache
@@ -57,6 +59,14 @@ public class PageConversionService(
 
     /// <summary>A file read-file cleanup will delete within this many days is not worth converting.</summary>
     public const int CleanupHorizonDays = 7;
+
+    /// <summary>
+    /// How long after its last page request a file still counts as being read. A swap mid-chapter changes
+    /// the archive version, which drops the chapter's server upscales and cached pages.
+    /// </summary>
+    public static readonly TimeSpan ReadingQuiet = TimeSpan.FromMinutes(10);
+
+    private static readonly FileConversion BeingRead = new(FileConversionStatus.Busy, Reading: true);
 
     internal Func<string, string, bool> Hardlink { get; init; } = FileLinker.TryHardlink;
 
@@ -139,6 +149,12 @@ public class PageConversionService(
             return new FileConversion(FileConversionStatus.Unchanged);
         }
 
+        // Only now, or a file the plan leaves alone would keep a pass waiting for its reader.
+        if (archives.ReadWithin(path, ReadingQuiet))
+        {
+            return BeingRead;
+        }
+
         if (!await Probe(path, settings, ct))
         {
             await MarkCheckedAsync(file, action.Name, ct);
@@ -204,6 +220,11 @@ public class PageConversionService(
                 return new FileConversion(FileConversionStatus.Busy);
             }
 
+            if (archives.ReadWithin(path, ReadingQuiet))
+            {
+                return BeingRead;
+            }
+
             var chapterId = await db.Chapters.IgnoreQueryFilters()
                 .Where(c => c.ChapterFileId == current.Id)
                 .OrderBy(c => c.Id)
@@ -211,7 +232,7 @@ public class PageConversionService(
                 .FirstOrDefaultAsync(ct);
             if (Swap(row.Root, current, path, tmp, hardlinks) is not { } trashRelative)
             {
-                return new FileConversion(FileConversionStatus.Failed);
+                return archives.ReadWithin(path, ReadingQuiet) ? BeingRead : new FileConversion(FileConversionStatus.Failed);
             }
 
             // The bytes have changed: from here the row has to be saved whatever happens.
@@ -267,6 +288,13 @@ public class PageConversionService(
             if (!hardlinks || !Hardlink(path, trash))
             {
                 File.Copy(path, trash);
+            }
+
+            // Without hardlinks the copy above can take seconds on a NAS.
+            if (archives.ReadWithin(path, ReadingQuiet))
+            {
+                TryDelete(trash);
+                return null;
             }
 
             try

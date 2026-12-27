@@ -546,6 +546,7 @@ public class ReaderController(
             return NotFound();
         }
 
+        reader.EnhancedPageServed(slice);
         var etag = new EntityTagHeaderValue($"\"{key.ChapterFileId}-{key.ArchiveVersion}-{key.AbsIndex}-{key.Model}{watermarks?.Suffix(slice.ChapterFileId, slice.ArchiveSize)}\"");
         SetPageCacheControl(slice);
         if (Request.GetTypedHeaders().IfNoneMatch?.Any(t => t.Compare(etag, useStrongComparison: false)) == true)
