@@ -211,10 +211,7 @@ public static partial class ScrobbleMatching
         {
             var names = new[] { candidate.Title }.Concat(candidate.AltTitles);
             var score = queries
-                .SelectMany(q => names.Select(n => (Score: TitleSimilarity(q, n), Q: q, N: n)))
-                .Where(pair => pair.Score >= threshold && WordCoverage(pair.Q, pair.N) >= WordCoverageThreshold)
-                .Where(pair => pair.Score >= standalone || ExtendsOrIsExtendedBy(pair.Q, pair.N))
-                .Select(pair => pair.Score)
+                .SelectMany(q => names.Select(n => Score(q, n)))
                 .DefaultIfEmpty(0)
                 .Max();
             if (score > bestScore || (score == bestScore && best is { Novel: true } && !candidate.Novel))
@@ -224,6 +221,34 @@ public static partial class ScrobbleMatching
         }
 
         return bestScore >= threshold ? best : null;
+
+        double Score(string query, string name)
+        {
+            var similarity = TitleSimilarity(query, name);
+            if (similarity < 1 && SameLettersSpacedDifferently(query, name))
+            {
+                return RespacedScore;
+            }
+
+            return similarity >= threshold && WordCoverage(query, name) >= WordCoverageThreshold &&
+                (similarity >= standalone || ExtendsOrIsExtendedBy(query, name))
+                ? similarity
+                : 0;
+        }
+    }
+
+    /// <summary>What a title spaced differently scores: just under the exact title, which wins when both turn up.</summary>
+    private const double RespacedScore = 0.99;
+
+    /// <summary>
+    /// Whether two titles differ only in where their words break, as romaji often does from one site
+    /// to the next ("Maji de Tsukiau 15-fun Mae" / "Maji de Tsukiau 15-funmae"). Word coverage would
+    /// count "funmae" as a word the other title lacks.
+    /// </summary>
+    private static bool SameLettersSpacedDifferently(string a, string b)
+    {
+        var ca = NormalizeTitle(a).Replace(" ", "", StringComparison.Ordinal);
+        return ca.Length > 0 && ca == NormalizeTitle(b).Replace(" ", "", StringComparison.Ordinal);
     }
 
     /// <summary>Ratcliff/Obershelp: longest common substring, then recurse on both flanks.</summary>

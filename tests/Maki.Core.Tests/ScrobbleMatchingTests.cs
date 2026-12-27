@@ -290,4 +290,26 @@ public class ScrobbleMatchingTests
         var best = ScrobbleMatching.BestCandidate("Hajime no Ippo", null, candidates, threshold: 0.6);
         Assert.Equal("1", best?.Id);
     }
+
+    [Theory]
+    [InlineData(0.6)]
+    [InlineData(ScrobbleMatching.MatchThreshold)]
+    public void BestCandidateAcceptsATitleSpacedDifferently(double threshold)
+    {
+        // Word coverage alone reads "funmae" as a word the series' title lacks (4 of 5).
+        var candidates = new List<ScrobbleCandidate> { new("1", "Maji de Tsukiau 15-funmae", [], "") };
+
+        Assert.Equal("1", ScrobbleMatching.BestCandidate(
+            "15 Minutes Before We Really Date", "Maji de Tsukiau 15-fun Mae", candidates, threshold)?.Id);
+    }
+
+    [Theory]
+    [InlineData("Re Life", "Relife")]
+    [InlineData("Relife", "Re Life")]
+    public void BestCandidatePrefersTheExactTitleOverOneSpacedDifferently(string first, string second)
+    {
+        var candidates = new List<ScrobbleCandidate> { new(first, first, [], ""), new(second, second, [], "") };
+
+        Assert.Equal("Relife", ScrobbleMatching.BestCandidate("Relife", null, candidates)?.Id);
+    }
 }

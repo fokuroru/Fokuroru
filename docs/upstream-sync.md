@@ -30,9 +30,6 @@ Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never
 - cf7394b78, 7e5e8d8c9: translations for features the fork lacks.
 - 978ea4050 (TypeScript 7): tooling only.
 
-### Recommended hand ports
-- Titles that differ only in where their words break match automatically ("15-fun Mae" and "15-funmae"): e781c1655, together with cc3f815e9 so the exact title still wins. Small.
-
 ### Ported by hand after the check (branch `port/source-moves`)
 - ec79f231c: MangaWorld, Anime-Sama and Team-X follow their new sites. Checked on 2026-12-27 against the live sites: search, chapter lists and a page image from each.
 
@@ -40,10 +37,12 @@ Fōkurōru is based on Maki v0.31.1. Upstream is triaged commit by commit, never
 - e322076cc, db873d6c1: a conversion pass leaves a file alone while someone reads it, and comes back to it once nobody has for ten minutes. Not taken: the parts for upstream's queue of new files and its memory hand-back, which the fork lacks. afda4b106 fixes that worker's sleep, so it is not needed.
 - Fork only: the watermark scan no longer marks the files it reads as being read. It would have held them back from conversion.
 
+### Ported by hand (branch `port/matching-health-fixes`)
+- e781c1655, cc3f815e9: titles that differ only in where their words break match automatically ("15-fun Mae" and "15-funmae"), and the exact title wins when both turn up. This covers sources, trackers and torrent titles.
+
 ### Checked and not needed
 - 1e12ba662 (queued upscales lost on turning into the next chapter): comes from upstream's Whole chapter option, which the fork lacks. The fork's queue keeps the next chapter's pages.
 - db27e75f8 (end screen asks for chapters already on disk): the fork counts switched-off chapters on disk in both totals, so the difference is right.
-- cc3f815e9 (exact title loses to one spaced differently): the tie comes from e781c1655, which the fork lacks. Tested on 2026-12-27: the exact title wins in either order.
 - 02740869a (moved-file search fails past 32,766 missing files): the fork has no moved-file search. The same limit is in `HealthScanService.RunAsync` (`retired.Contains`): it fails once more than 32,766 unlinked files disappear between two scans. `EF.Parameter` on that list, as upstream does, would fix it.
 
 ### Backlog: larger features
