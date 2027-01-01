@@ -65,11 +65,14 @@ object ReadingSync {
         return true
     }
 
-    private fun topUp(context: Context, api: Api, store: Store, snapshot: ReadingSnapshot, ahead: Int) {
+    private fun topUp(context: Context, api: Api, store: Store, snapshot: ReadingSnapshot, default: String) {
         val rows = store.all()
         // Downloads a poor connection gave up on. One still queued or running is left as it is.
         rows.filter { it.state != State.DONE }.forEach { DownloadWorker.enqueue(context, it.chapterId) }
-        if (ahead > 0) SavedSeriesGroups.topUpFrom(rows, snapshot.items).forEach { saveAhead(context, api, store, it, ahead) }
+        for ((seriesId, from) in SavedSeriesGroups.topUpFrom(rows, snapshot.items)) {
+            val ahead = Prefs.chapterCount(store.saveAhead(seriesId) ?: default)
+            if (ahead > 0) saveAhead(context, api, store, from, ahead)
+        }
     }
 
     /** Previews are many pages of art nobody asked for yet, so a metered connection waits for Wi-Fi when that is the setting. */

@@ -98,6 +98,10 @@ class SavedSeriesTest {
         assertEquals(null, SavedSeriesGroups.continueChapter(rows, since = 90))
     }
 
+    @Test fun `a chapter count setting reads as a number, with off as none`() {
+        assertEquals(listOf(0, 3, Prefs.ALL_CHAPTERS, 0), listOf("0", "3", "all", "?").map(Prefs::chapterCount))
+    }
+
     @Test fun `saving ahead covers the rails and every other series with chapters here`() {
         fun reading(seriesId: Int, chapterId: Int) = ReadingItem(seriesId, "", null, chapterId, "", 0, 0, 0, true)
         val rows = listOf(
@@ -106,6 +110,6 @@ class SavedSeriesTest {
             row(20, 9, "All read").copy(readAt = 5, completed = true),
             row(30, 0, "", State.QUEUED), row(31, 6, "Nothing saved", State.FAILED),
         )
-        assertEquals(listOf(2, 11, 20), SavedSeriesGroups.topUpFrom(rows, listOf(reading(7, 2), reading(7, 3))))
+        assertEquals(mapOf(7 to 2, 8 to 11, 9 to 20), SavedSeriesGroups.topUpFrom(rows, listOf(reading(7, 2), reading(7, 3))))
     }
 }

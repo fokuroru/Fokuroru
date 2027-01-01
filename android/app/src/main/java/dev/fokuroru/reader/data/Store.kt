@@ -76,6 +76,15 @@ class Store private constructor(private val context: Context, val profileId: Lon
 
     fun pageFile(chapterId: Int, page: Int) = File(chapterDir(chapterId), page.toString())
 
+    // ---- per-series settings ----
+
+    private val saveAheadPrefs = context.getSharedPreferences(saveAheadFile(profileId), Context.MODE_PRIVATE)
+
+    /** How many chapters to save ahead for this series, or null to follow the setting for every series. */
+    fun saveAhead(seriesId: Int): String? = saveAheadPrefs.getString(seriesId.toString(), null)
+
+    fun setSaveAhead(seriesId: Int, value: String?) = saveAheadPrefs.edit().putString(seriesId.toString(), value).apply()
+
     // ---- downloads ----
 
     fun queue(chapterId: Int): Boolean {
@@ -253,6 +262,8 @@ class Store private constructor(private val context: Context, val profileId: Lon
     companion object {
         private val instances = HashMap<Long, Store>()
 
+        private fun saveAheadFile(profileId: Long) = "save-ahead-$profileId"
+
         /** The store of the profile in use. */
         @Synchronized
         fun get(context: Context): Store {
@@ -264,6 +275,8 @@ class Store private constructor(private val context: Context, val profileId: Lon
         fun forget(context: Context, id: Long) {
             instances.remove(id)?.close()
             context.applicationContext.deleteDatabase("fokuroru-$id.db")
+            // Profile ids are reused, so the next profile must not inherit these.
+            context.applicationContext.getSharedPreferences(saveAheadFile(id), Context.MODE_PRIVATE).edit().clear().apply()
         }
     }
 }

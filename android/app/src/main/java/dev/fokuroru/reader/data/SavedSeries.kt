@@ -58,11 +58,12 @@ object SavedSeriesGroups {
         return resumeChapter(rows.filter { it.seriesId == last.seriesId }, null)
     }
 
-    /** The chapter to start saving ahead from, for each series on the reading rails and each other series with chapters saved here. */
-    fun topUpFrom(rows: List<Download>, reading: List<ReadingItem>): List<Int> {
+    /** Series id to the chapter to start saving ahead from, for each series on the reading rails and each other series with chapters saved here. */
+    fun topUpFrom(rows: List<Download>, reading: List<ReadingItem>): Map<Int, Int> {
         val listed = reading.distinctBy { it.seriesId }
         val ids = listed.map { it.seriesId }.toSet()
         val others = rows.filter { it.state == State.DONE && it.seriesId > 0 && it.seriesId !in ids }.groupBy { it.seriesId }.values
-        return listed.map { it.chapterId } + others.map { chapters -> resumeChapter(chapters, null) ?: chapters.maxOf { it.chapterId } }
+        return listed.associate { it.seriesId to it.chapterId } +
+            others.associate { chapters -> chapters.first().seriesId to (resumeChapter(chapters, null) ?: chapters.maxOf { it.chapterId }) }
     }
 }

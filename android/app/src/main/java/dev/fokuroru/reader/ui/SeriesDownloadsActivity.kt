@@ -14,11 +14,13 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import dev.fokuroru.reader.Events
 import dev.fokuroru.reader.MainActivity
+import dev.fokuroru.reader.Prefs
 import dev.fokuroru.reader.R
 import dev.fokuroru.reader.data.Download
 import dev.fokuroru.reader.data.State
 import dev.fokuroru.reader.data.Store
 import dev.fokuroru.reader.work.DownloadWorker
+import dev.fokuroru.reader.work.SyncWorker
 import kotlin.concurrent.thread
 
 /** The chapters saved for one series, opened from the grid in [DownloadsActivity]. */
@@ -82,6 +84,10 @@ class SeriesDownloadsActivity : AppCompatActivity() {
             confirmDeleteAll()
             return true
         }
+        if (item.itemId == R.id.action_save_ahead) {
+            chooseSaveAhead()
+            return true
+        }
         return super.onOptionsItemSelected(item)
     }
 
@@ -99,6 +105,23 @@ class SeriesDownloadsActivity : AppCompatActivity() {
                 notice.visibility = if (rows.any { it.state == State.FAILED && it.error == "Signed out" }) View.VISIBLE else View.GONE
             }
         }
+    }
+
+    private fun chooseSaveAhead() {
+        val values = resources.getStringArray(R.array.auto_download_values)
+        val entries = resources.getStringArray(R.array.auto_download_entries)
+        val default = entries.getOrElse(values.indexOf(Prefs(this).autoDownloadNext)) { entries[0] }
+        // The first choice follows the app's setting, so the values sit one place further down; none chosen is -1 + 1.
+        val checked = values.indexOf(store.saveAhead(seriesId)) + 1
+        AlertDialog.Builder(this)
+            .setTitle(R.string.downloads_save_ahead)
+            .setSingleChoiceItems(arrayOf(getString(R.string.downloads_save_ahead_default, default), *entries), checked) { dialog, which ->
+                store.setSaveAhead(seriesId, values.getOrNull(which - 1))
+                SyncWorker.syncNow(this)
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun confirmDeleteAll() {

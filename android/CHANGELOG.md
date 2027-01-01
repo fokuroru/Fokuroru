@@ -4,6 +4,10 @@ Every APK build bumps `version.properties` (versionCode by one, versionName patc
 `serverVersion` is the server build the push produces, one number past the last `fok.N` the hook reported.
 The footer of the mobile view shows the installed version.
 
+## 0.7.0 (95)
+- Each series can have its own number of chapters to save automatically: open the series under "Saved on this device", then "Chapters to save automatically" in the menu. Series without one follow the app's setting. Lowering it does not delete chapters already saved.
+- The choices, here and in Settings, now also include the next chapter, 3 chapters and 20 chapters.
+
 ## 0.6.15 (94)
 - The app opens from its saved copy whatever the connection is like. A slow server gets 1.5 seconds, then the saved copy is shown and the page updates when the answer arrives. The web app's service worker, which made the app wait on the network over HTTPS, is no longer used inside the app.
 - A connection lost while the app fetches a new version of the web pages no longer breaks the saved ones.
